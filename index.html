@@ -1,469 +1,1062 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>離子化合物拼圖學習系統</title>
-    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
-    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-    <style>
-        body { 
-            font-family: 'Noto Sans TC', sans-serif; 
-            overscroll-behavior: none; 
-            touch-action: none; /* 關鍵：防止瀏覽器預設的捲動或縮放行為干擾拖曳 */
-        }
-        
-        .puzzle-piece { transition: transform 0.1s; }
-        
-        @keyframes successPop {
-            0% { transform: scale(0.8); opacity: 0; }
-            50% { transform: scale(1.05); }
-            100% { transform: scale(1); opacity: 1; }
-        }
-        .success-label { animation: successPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
-        .bg-grid { background-size: 40px 40px; background-image: radial-gradient(circle, #cbd5e1 1px, transparent 1px); }
-        .scrollbar-hide::-webkit-scrollbar { display: none; }
-        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
-        
-        .dragging-item {
-            position: fixed; pointer-events: none; z-index: 9999;
-            filter: drop-shadow(0 15px 25px rgba(0,0,0,0.3)); transform: translate(-50%, -50%);
-        }
-        .snap-target-highlight {
-            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.4); background-color: rgba(59, 130, 246, 0.1); border-radius: 12px;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1E2836">
+<title>化合物拼圖｜國中理化模擬</title>
+<!-- Font Awesome 6：唯一允許的外部資源（DEV_SPEC 鐵律 10） -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<style>
+/* ═══ 1. CSS 變數（對照 ../_shared/design/DESIGN_SPEC.md 第 2 節） ═══ */
+:root{
+  /* UI 等比放大係數（DEV_SPEC 5.4）：由 JS 的 uiScale() 依裝置實體像素設定，不是斷點。
+     只有「字級」乘 --u，元件尺寸（按鈕 44、圖示鈕 34、膠囊 40）維持固定 px——
+     兩者都放大會讓版面比例跑掉。**固定尺寸容器內的圖示字級（.logo / .icon-btn / 核取勾）也不乘**，
+     否則大屏會撐破容器。 */
+  --u:1;
+  /* 版面放大係數：只有教室大屏 ≠ 1。桌面上的拼圖片與它們的座標乘的是 --ul——
+     拼圖片是桌面上的「器材」，大屏 6 公尺外看必須跟著放大；平板只放大字級 */
+  --ul:1;
+  --c-primary:#2A6FDB;
+  --c-primary-dark:#1E57B0;
+  --c-primary-soft:#E8F0FD;
+  --c-primary-soft-bd:#C4D7F5;
+  --c-nav:#1E2836;
+  --c-nav-idle:#9DAABB;
+  --c-bg:#F6F7F9;
+  --c-surface:#FFFFFF;
+  --c-bd:#E2E5EA;
+  /* 以下四個值取自 DESIGN_SPEC 第 2 節的「合格色定案表」，不是該節開頭那張表的舊值。
+     舊值都沒過對比度門檻——直接照抄這裡，不要再自己調一版。 */
+  --c-bd-ctl:#8A93A1;      /* 控制邊框，非文字門檻 3：白卡 3.10 */
+  --c-text:#1C2433;
+  --c-text-2:#445062;
+  --c-text-3:#67717F;      /* 輔助文字，文字門檻 4.5：白卡 4.95 */
+  --c-ok:#2F9E63;          /* 畫布圖形的綠（DESIGN_SPEC 第 3 節）：配平的組外框 */
+}
+
+/* ═══ 2. base：字體、上下標、觸控（DEV_SPEC 第 3、4、5 節） ═══ */
+*{box-sizing:border-box}
+/* `hidden` 屬性的 display:none 來自 UA 樣式表，優先級最低——任何一條 .x{display:flex}
+   都會蓋過它，el.hidden = true 執行成功、元素卻照常顯示（靜默失敗）。詳見 DEV_SPEC 5.5。 */
+[hidden]{display:none !important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;
+  color:var(--c-text);
+  line-height:1.5;
+  -webkit-text-size-adjust:100%;
+}
+/* 上下標標準做法：line-height:0 不撐高行盒，跨 Windows/iPadOS 不跑版 */
+sub,sup{font-size:.62em;line-height:0;position:relative;vertical-align:baseline}
+sup{top:-.55em}
+sub{bottom:-.22em}
+button{font:inherit;color:inherit;background:none;border:none;padding:0;cursor:pointer}
+/* 互動區禁選字、去 iOS 點擊灰底與長按選單 */
+.app{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button,.chip,label.check{touch-action:manipulation}
+/* 上面關掉了 iOS 的系統點擊閃現，就必須自己補回按下回饋，否則觸控時按任何鈕都沒有立即反應 */
+button:active,.chip:active,label.check:active{transform:scale(.96);filter:brightness(.94)}
+/* 視覺尺寸 vs 感應範圍（鐵律 6）：圖示鈕 34、膠囊 40 是刻意的視覺規格，命中區一律撐到 44px。
+   寫法固定成這一種：改成 width:max(100%,44px) 會讓 DEV_SPEC 第 8 節讀 min-width 的斷言靜默失效。 */
+.icon-btn,.chip,.navtab{position:relative}
+.icon-btn::after,.chip::after,.navtab::after{
+  content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:100%;height:100%;min-width:44px;min-height:44px;
+}
+
+/* ═══ 3. 版面：Header / 兩欄 / 導覽列（../_shared/design/layout.html） ═══
+   兩欄：化學式與名稱就地標在每組拼圖下方，不設右欄（DESIGN_SPEC 第 1 節「兩欄配置」）。
+   左欄拆成兩個 grid item（取件盤／其餘），因為 <900px 時取件盤要留在主畫面最下方，
+   其餘收進浮出面板——兩者在窄版走不同的路，不能放在同一個容器裡。
+   沒有隨時間推進的動畫，不設抽屜，main 的 padding 下緣因此是 12px 而不是 0。 */
+.app{
+  height:100vh;   /* fallback */
+  height:100dvh;  /* iPad Safari 工具列收合時的正確高度 */
+  display:flex;flex-direction:column;background:var(--c-bg);
+}
+.topbar{height:50px;flex:none;display:flex;align-items:center;gap:12px;padding:0 18px;background:var(--c-surface);border-bottom:1px solid var(--c-bd)}
+/* 固定尺寸容器內的字級不乘 --u：28px 的方塊配 calc(14px * 2.3)＝32.2px 的字，實測溢出 10px */
+.logo{width:28px;height:28px;border-radius:7px;background:var(--c-primary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px;flex:none}
+.title{font-size:calc(17px * var(--u));font-weight:700}
+/* gap 需 ≥10：兩顆 34px 圖示鈕的 44px 命中盒各向外溢出 5px，gap:8 會讓它們互相重疊 */
+.topbar .actions{margin-left:auto;display:flex;gap:12px}
+/* 34px 容器配 calc(15px * 2.3)＝34.5px 的圖示會撐破，字級一律固定 */
+.icon-btn{width:34px;height:34px;border-radius:8px;border:1px solid var(--c-bd-ctl);background:var(--c-surface);display:flex;align-items:center;justify-content:center;color:var(--c-text-2);font-size:14px}
+
+/* 比例欄而不是固定 px：設定 : 畫布 ＝ 1 : 3 是設計意圖，minmax 的 302 只是破版保底（DEV_SPEC 5.4-2a） */
+main{flex:1;position:relative;display:grid;grid-template-columns:minmax(302px,1fr) 3fr;grid-template-rows:auto 1fr;
+     gap:12px;padding:12px 14px;min-height:0}
+#tray{grid-column:1;grid-row:1}
+/* 左欄其餘部分是透明的直排容器（DESIGN_SPEC 第 1 節「左欄的兩張卡片」），捲動掛在這一層 */
+#panelSettings{grid-column:1;grid-row:2;display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;overflow-y:auto}
+.card{background:var(--c-surface);border:1px solid var(--c-bd);border-radius:10px;padding:16px;
+      display:flex;flex-direction:column;gap:16px;flex:none}
+/* 卡片無標題是規格，不是漏寫。若日後有人加回 h2，這條會讓它看起來明顯不對勁 */
+.card h2{display:none}
+
+/* 按鈕（DESIGN_SPEC 第 4 節）：主要＝主色實底、次要＝白底框 */
+.btn{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--c-bd-ctl);background:var(--c-surface);
+  color:var(--c-text-2);font-size:calc(13px * var(--u));font-weight:700;
+  display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn.primary{background:var(--c-primary);border-color:var(--c-primary);color:#fff}
+/* 「重設全部」固定在左欄最後一個位置（DESIGN_SPEC 第 1 節「兩種重設」），要一直看得見 */
+.btn-resetall{flex:none}
+.stage{grid-column:2;grid-row:1 / 3;position:relative;border-radius:10px;border:1px solid #C4D3E8;overflow:hidden;min-width:0;min-height:0}
+
+/* gap 6 讓相鄰項目的 44px 命中區只隔 6px，觸控易誤按 */
+.bottomnav{height:56px;flex:none;display:flex;align-items:center;padding:0 18px;background:var(--c-nav);gap:10px}
+/* 版本與作者：導覽列右端（DESIGN_SPEC 第 1 節「版本與作者署名」）。本模擬只有一頁，
+   導覽列只放署名、不放單一分頁鈕——一顆分頁鈕沒有可切換的東西（PROJECT_PLAN D6） */
+.navmeta{margin-left:auto;flex:none;display:flex;flex-direction:column;align-items:flex-end;
+         justify-content:center;gap:1px;white-space:nowrap;color:var(--c-nav-idle);
+         font-size:calc(10.5px * var(--u));line-height:1.25;letter-spacing:.02em}
+
+/* ═══ 4. 元件（../_shared/design/components-spec.html） ═══ */
+.chip{white-space:nowrap;height:40px;padding:0 14px;border-radius:20px;background:var(--c-surface);border:1px solid var(--c-bd-ctl);color:var(--c-text-2);font-size:calc(13px * var(--u));display:flex;align-items:center}
+.chip[aria-pressed="true"]{background:var(--c-primary);border-color:var(--c-primary);color:#fff;font-weight:700}
+.mobile-tabs{display:none;flex:none;align-items:center}
+
+label.check{display:flex;align-items:center;gap:8px;font-size:calc(13px * var(--u));color:var(--c-text-2);min-height:44px}
+label.check input{position:absolute;opacity:0;width:0;height:0}
+label.check .box{width:22px;height:22px;border-radius:6px;border:1.5px solid var(--c-bd-ctl);background:var(--c-surface);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;flex:none}
+label.check input:checked+.box{background:var(--c-primary);border-color:var(--c-primary)}
+label.check .box i{visibility:hidden}
+label.check input:checked+.box i{visibility:visible}
+
+/* 取件盤（卡 1）：正離子一欄、負離子一欄。每一格是次要按鈕（.btn）的變體，不另立元件 */
+.tray{flex-direction:row;padding:12px;gap:10px}
+.tray-cols{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tray-col{display:flex;flex-direction:column;gap:6px;min-width:0}
+.tray-lbl{font-size:calc(12px * var(--u));font-weight:700;color:var(--c-text-3)}
+/* 拖曳起點不能讓瀏覽器拿去捲動，否則手指一動就被當成捲動、拿不起來 */
+.btn.tray-item{height:auto;min-height:48px;padding:4px 10px;justify-content:flex-start;gap:8px;color:var(--c-text);touch-action:none;cursor:grab}
+.tray-text{display:flex;flex-direction:column;align-items:flex-start;line-height:1.25;min-width:0}
+.tray-f{font-size:calc(15px * var(--u));font-weight:700}
+.tray-n{font-size:calc(11.5px * var(--u));font-weight:400;color:var(--c-text-3)}
+
+/* 桌面：可捲動的白底，點陣間距＝放開時吸附的格距（GRID），由 JS 依 GRID × UL 寫入，不在這裡另寫數字 */
+/* touch-action 只留捲動：auto 的話 iPad 在空白處雙指或連點兩下會把整頁放大，版面就跑掉了 */
+.desk{position:absolute;inset:0;overflow:auto;background-color:var(--c-surface);touch-action:pan-x pan-y;
+      background-image:radial-gradient(circle,#D5DAE1 1.5px,transparent 1.6px);background-attachment:local}
+.desk-size{position:absolute;left:0;top:0;width:1px;height:1px;pointer-events:none}
+.empty-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+            color:var(--c-text-3);font-size:calc(15px * var(--u));pointer-events:none}
+
+/* 一組＝一個化合物（或還沒湊好的離子堆）。(x,y) 是拼圖本體的中心，答案標籤與兩顆圖示鈕都絕對定位、不影響中心 */
+.grp{position:absolute;transform:translate(-50%,-50%);padding:8px;border:2px dashed transparent;border-radius:12px}
+.grp.multi{border-color:#C4D3E8}
+/* 配平的綠框是操作回饋（電荷湊平了），不是答案，所以不受卡 2 的開關控制（PROJECT_PLAN D9） */
+.grp.balanced{border-style:solid;border-color:var(--c-ok);background:rgba(255,255,255,.75)}
+.grp.snap{border-style:solid;border-color:var(--c-primary);background:var(--c-primary-soft)}
+/* 整組拖曳時原位那一組藏起來，由跟手的影子（#ghost）代替：原組留在桌面裡，
+   拖出桌面就會被 .stage 的 overflow 裁掉，學生看不到「要收走了」的提示 */
+.grp.src-hidden{visibility:hidden}
+#ghost.returning{opacity:.4}
+.grp-body{display:flex;align-items:flex-start}
+.grp-col{display:flex;flex-direction:column}
+.piece{position:relative;flex:none;touch-action:none;cursor:grab}
+.piece svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.piece-label{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;
+             color:#fff;font-weight:700;font-size:calc(17px * var(--u));white-space:nowrap;pointer-events:none}
+.grp-ans{position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);display:flex;flex-direction:column;
+         align-items:center;gap:2px;padding:3px 10px;border-radius:6px;background:rgba(255,255,255,.88);
+         white-space:nowrap;pointer-events:none}
+.grp-ans .f{font-size:calc(19px * var(--u));font-weight:700;color:var(--c-text)}
+.grp-ans .n{font-size:calc(13px * var(--u));font-weight:700;color:var(--c-text-2)}
+/* 圖示鈕跨在上緣、左右不伸出外框：伸出去的話，兩組靠近時左組的 × 與右組的移動鈕
+   44px 命中區會重疊，學生按移動卻刪掉隔壁那組 */
+.grp .icon-btn{position:absolute;top:-17px;z-index:1}
+.grp-del{right:0}
+.grp-move{left:0;touch-action:none;cursor:move}
+#ghost{position:fixed;left:0;top:0;z-index:40;pointer-events:none}
+
+/* 彈窗：操作說明、重設全部的確認 */
+.modal{position:fixed;inset:0;background:rgba(28,36,51,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+.modal.open{display:flex}
+.modal .box{background:var(--c-surface);border-radius:14px;padding:24px 26px;max-width:520px;max-height:80%;overflow-y:auto;user-select:text;-webkit-user-select:text}
+.modal h3{font-size:calc(17px * var(--u));margin:0 0 10px}
+.modal p{font-size:calc(13.5px * var(--u));color:var(--c-text-2);margin:0 0 10px}
+.modal .btns{display:flex;justify-content:flex-end;gap:12px;margin-top:16px}
+
+/* hover 一律包在 (hover:hover)，iPad 點擊才不會殘留 hover 狀態 */
+@media (hover:hover){
+  .icon-btn:hover,.btn.tray-item:hover{border-color:var(--c-primary);color:var(--c-primary)}
+  .chip[aria-pressed="false"]:hover{border-color:var(--c-primary)}
+}
+
+/* ═══ 5. 響應式：<900px（涵蓋所有 iPad 直向 768/820/834） ═══
+   取件盤不跟著左欄摺：它是主要操作路徑，收進面板會讓「拿一顆離子」變成「開面板→拖→面板擋著桌面」。
+   改成貼在桌面下方的兩排，「設定」chip 併在同一列（PROJECT_PLAN C4；比照 DESIGN_SPEC 第 1 節動作列）。
+   浮出面板用 grid 定位疊在桌面那一格、align-self:end 往上長，不用 position:absolute; bottom:0——
+   後者貼的是 main 底部，會蓋住取件盤那一列，連「設定」chip 都被蓋掉、打開就關不掉。
+   選擇器寫 #panelSettings（ID），才壓得過桌面版同為 ID 的 grid-row 設定。 */
+@media (max-width:899px){
+  main{grid-template-columns:1fr;grid-template-rows:1fr auto}
+  .stage{grid-column:1;grid-row:1}
+  #tray{grid-column:1;grid-row:2;padding:8px 10px;align-items:center}
+  .tray-cols{grid-template-columns:1fr;gap:6px}
+  /* 一排放不下時左右滑：這裡的格子改成 pan-x，水平滑動交給瀏覽器捲動、往上拖才是拿起離子 */
+  .tray-col{flex-direction:row;align-items:center;overflow-x:auto}
+  .tray-lbl{flex:none;width:3.5em}
+  .tray-lbl .alt{display:none}
+  .btn.tray-item{flex:none;min-height:44px;touch-action:pan-x}
+  .tray-n{display:none}
+  .mobile-tabs{display:flex}
+  #panelSettings{display:none}
+  body.show-settings #panelSettings{display:flex;grid-column:1;grid-row:1;align-self:end;max-height:100%;z-index:5;
+    background:var(--c-bg);border-radius:12px 12px 0 0;padding:12px;box-shadow:0 8px 28px rgba(28,36,51,.25)}
+}
+@media (max-width:640px){.navmeta{display:none}}
+</style>
 </head>
-<body class="bg-slate-50 text-slate-800 h-screen overflow-hidden select-none touch-none">
-    <div id="root"></div>
+<body>
+<div class="app" id="app">
 
-    <script type="text/babel">
-        // --- Unicode 工具函式 ---
-        const toSuperscript = (num) => {
-            const map = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
-            return num.toString().split('').map(d => map[d]).join('');
-        };
-        const toSubscript = (num) => {
-            const map = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉' };
-            return num.toString().split('').map(d => map[d]).join('');
-        };
+  <header class="topbar">
+    <div class="logo">理</div>
+    <div class="title">化合物拼圖</div>
+    <div class="actions">
+      <button class="icon-btn" id="btnHelp" aria-label="操作說明"><i class="fa-solid fa-circle-question"></i></button>
+      <button class="icon-btn" id="btnFull" aria-label="全螢幕"><i class="fa-solid fa-expand"></i></button>
+    </div>
+  </header>
 
-        const gcd = (a, b) => b === 0 ? a : gcd(b, a % b);
+  <!-- 兩欄：左欄（卡 1 取件盤｜卡 2 顯示圖層＋重設全部）｜桌面 -->
+  <main>
+    <!-- 卡 1：取件盤。格子由 renderTray() 依 CATIONS／ANIONS 產生，資料只有一個定義處 -->
+    <section class="card tray" id="tray">
+      <div class="tray-cols">
+        <!-- 課本用陰陽離子，上課兩組用語都教（PROJECT_PLAN D14）；窄版放不下括號那一段就藏起來 -->
+        <div class="tray-col" id="trayPos"><span class="tray-lbl">陽離子<span class="alt">（正離子）</span></span></div>
+        <div class="tray-col" id="trayNeg"><span class="tray-lbl">陰離子<span class="alt">（負離子）</span></span></div>
+      </div>
+      <!-- 只在 <900px 出現；兩欄配置沒有右欄，所以只有「設定」一顆 -->
+      <div class="mobile-tabs">
+        <button class="chip" id="tabSettings" aria-pressed="false"><i class="fa-solid fa-gear" style="margin-right:6px"></i>設定</button>
+      </div>
+    </section>
 
-        // --- 資料設定 ---
-        const CATIONS = [
-            { id: 'h', name: '氫離子', charge: 1, symbol: 'H', partName: '氫' },
-            { id: 'na', name: '鈉離子', charge: 1, symbol: 'Na', partName: '鈉' },
-            { id: 'k', name: '鉀離子', charge: 1, symbol: 'K', partName: '鉀' },
-            { id: 'ca', name: '鈣離子', charge: 2, symbol: 'Ca', partName: '鈣' },
-            { id: 'al', name: '鋁離子', charge: 3, symbol: 'Al', partName: '鋁' },
-            { id: 'nh4', name: '銨根離子', charge: 1, symbol: 'NH₄', partName: '銨', isPoly: true },
-        ];
+    <section id="panelSettings">
+      <!-- 卡 2：顯示圖層。兩個都是答案，預設關（PROJECT_PLAN D3）。
+           HTML 的 checked、initState() 的欄位、resetAll() 的還原，三處必須一致 -->
+      <div class="card">
+        <label class="check">
+          <input type="checkbox" id="chkFormula">
+          <span class="box"><i class="fa-solid fa-check"></i></span>顯示化學式
+        </label>
+        <label class="check">
+          <input type="checkbox" id="chkName">
+          <span class="box"><i class="fa-solid fa-check"></i></span>顯示名稱
+        </label>
+      </div>
+      <button class="btn btn-resetall" id="btnResetAll">
+        <i class="fa-solid fa-arrow-rotate-left"></i>重設全部
+      </button>
+    </section>
 
-        const ANIONS = [
-            { id: 'cl', name: '氯離子', charge: 1, symbol: 'Cl', partName: '氯化' },
-            { id: 'o', name: '氧離子', charge: 2, symbol: 'O', partName: '氧化' },
-            { id: 'oh', name: '氫氧根', charge: 1, symbol: 'OH', partName: '氫氧化', isPoly: true },
-            { id: 'no3', name: '硝酸根', charge: 1, symbol: 'NO₃', partName: '硝酸', isPoly: true },
-            { id: 'so4', name: '硫酸根', charge: 2, symbol: 'SO₄', partName: '硫酸', isPoly: true },
-            { id: 'co3', name: '碳酸根', charge: 2, symbol: 'CO₃', partName: '碳酸', isPoly: true },
-        ];
+    <div class="stage" id="stageWrap">
+      <div class="desk" id="desk"><div class="desk-size" id="deskSize"></div></div>
+      <div class="empty-hint" id="emptyHint">把離子拖到這裡</div>
+    </div>
+  </main>
 
-        const UNIT_HEIGHT = 50; 
-        const PIECE_WIDTH = 80;
-        const TAB_SIZE = 12;
-        const GRID_SIZE = 40;
-        const SNAP_DISTANCE = 150; 
+  <nav class="bottomnav" id="nav">
+    <span class="navmeta" id="navMeta"></span>
+  </nav>
+</div>
 
-        // --- 核心邏輯：化合物分裂處理 ---
-        const processCompoundsSplitting = (compounds) => {
-            return compounds.flatMap(group => {
-                const { cations, anions, x, y } = group;
-                const totalPos = cations.reduce((acc, c) => acc + c.charge, 0);
-                const totalNeg = anions.reduce((acc, c) => acc + c.charge, 0);
-                
-                if (totalPos > 0 && totalNeg > 0 && totalPos === totalNeg) {
-                    const uniqueCations = [...new Set(cations.map(c => c.id))];
-                    const uniqueAnions = [...new Set(anions.map(a => a.id))];
-                    
-                    if (uniqueCations.length === 1 && uniqueAnions.length === 1) {
-                        const cCount = cations.length;
-                        const aCount = anions.length;
-                        const factor = gcd(cCount, aCount);
-                        
-                        if (factor > 1) {
-                            const newGroups = [];
-                            const unitCCount = cCount / factor;
-                            const unitACount = aCount / factor;
-                            
-                            for (let i = 0; i < factor; i++) {
-                                const chunkCations = cations.slice(i * unitCCount, (i + 1) * unitCCount);
-                                const chunkAnions = anions.slice(i * unitACount, (i + 1) * unitACount);
-                                const spacing = 180; 
-                                const offsetX = (i - (factor - 1) / 2) * spacing;
-                                
-                                newGroups.push({
-                                    ...group,
-                                    id: Date.now() + Math.random() + i, 
-                                    x: x + offsetX,
-                                    y: y,
-                                    cations: chunkCations,
-                                    anions: chunkAnions
-                                });
-                            }
-                            return newGroups;
-                        }
-                    }
-                }
-                return [group];
-            });
-        };
+<!-- 拖曳中跟著手指走的那一片（新離子、拆出來的離子）。整組移動時直接移動那一組，不用它 -->
+<div id="ghost" hidden></div>
 
-        // --- 組件定義 ---
-        const PuzzlePiece = ({ type, data, onDelete, isDragging = false }) => {
-            const height = data.charge * UNIT_HEIGHT;
-            const width = PIECE_WIDTH;
-            const colorClass = type === 'cation' ? 'fill-blue-500 stroke-blue-600' : 'fill-red-500 stroke-red-600';
-            const chargeStr = (data.charge > 1 ? toSuperscript(data.charge) : '') + (type === 'cation' ? '⁺' : '⁻');
-            const displaySymbol = `${data.symbol}${chargeStr}`;
+<div class="modal" id="helpModal">
+  <div class="box">
+    <!-- 說明彈窗只寫三件事：畫面分區、重要按鈕、本模擬特有的互動（DESIGN_SPEC 第 4 節「說明彈窗」）。
+         命名規則、化學式寫法一律不寫——那是老師口頭講的。 -->
+    <h3>操作說明</h3>
+    <p>從<b>取件盤</b>把離子拖到桌面，或點一下放到桌面中央；拖近另一組就會拼在一起。</p>
+    <p>拖動一顆離子就能把它拆出來，拖回取件盤就收走。
+       <i class="fa-solid fa-up-down-left-right"></i> 移動整組，<i class="fa-solid fa-xmark"></i> 刪除整組。</p>
+    <p>「顯示…」只改畫面；<b>重設全部</b> 把桌面清空、開關調回一開始。</p>
+    <div class="btns"><button class="btn primary" data-close>關閉</button></div>
+  </div>
+</div>
 
-            let path = "";
-            if (type === 'cation') {
-                path = `M 0,0 L ${width},0 `;
-                for (let i = 0; i < data.charge; i++) {
-                    const sectionTop = i * UNIT_HEIGHT;
-                    path += `L ${width},${sectionTop + 8} `; 
-                    path += `A ${TAB_SIZE} ${TAB_SIZE} 0 0 0 ${width} ${sectionTop + UNIT_HEIGHT - 8} `;
-                }
-                path += `L ${width},${height} L 0,${height} Z`;
-            } else {
-                path = `M ${width},0 L ${width},${height} L 0,${height} `;
-                for (let i = data.charge - 1; i >= 0; i--) {
-                    const sectionTop = i * UNIT_HEIGHT;
-                    path += `L 0,${sectionTop + UNIT_HEIGHT - 8} `;
-                    path += `A ${TAB_SIZE} ${TAB_SIZE} 0 0 1 0,${sectionTop + 8} `;
-                }
-                path += `L 0,0 Z`;
-            }
+<div class="modal" id="confirmModal">
+  <div class="box">
+    <h3>重設全部？</h3>
+    <p>桌面上的離子會全部清掉，顯示開關回到一開始。</p>
+    <div class="btns">
+      <button class="btn" data-close>取消</button>
+      <button class="btn primary" id="btnConfirmReset">重設全部</button>
+    </div>
+  </div>
+</div>
 
-            const handleDeleteClick = (e) => { e.stopPropagation(); onDelete(); };
-            // 使用 PointerDown 取代 MouseDown/TouchStart
-            const handlePointerDown = (e) => { e.stopPropagation(); };
+<script>
+'use strict';
+/* ═══ 1. 常數 ═══ */
+/* 導覽列右端的署名（DESIGN_SPEC 第 1 節「版本與作者署名」）。改版時只動這一行 */
+const APP_VERSION = 'v2.0.0';
+const APP_AUTHOR = '宏福';
+/* 正離子 6 種、負離子 6 種（PROJECT_PLAN §3 O1）。
+   sym 用簡記法：_ 接下標、^ 接上標、多字元用 {}，由 formulaNodes() 轉成 HTML 的 <sub>/<sup>。
+   **不得改寫成 Unicode 上下標字元**（DEV_SPEC 鐵律 3：微軟正黑缺字會跑版）。
+   part 是命名時用的片段：化合物名＝負離子 part ＋ 正離子 part（氯化＋鈉＝氯化鈉）。 */
+const CATIONS = [
+  { id:'h',   name:'氫離子',   charge:1, sym:'H',    part:'氫' },
+  { id:'na',  name:'鈉離子',   charge:1, sym:'Na',   part:'鈉' },
+  { id:'k',   name:'鉀離子',   charge:1, sym:'K',    part:'鉀' },
+  { id:'ca',  name:'鈣離子',   charge:2, sym:'Ca',   part:'鈣' },
+  { id:'al',  name:'鋁離子',   charge:3, sym:'Al',   part:'鋁' },
+  { id:'nh4', name:'銨根離子', charge:1, sym:'NH_4', part:'銨', poly:true },
+];
+const ANIONS = [
+  { id:'cl',  name:'氯離子', charge:1, sym:'Cl',   part:'氯化' },
+  { id:'o',   name:'氧離子', charge:2, sym:'O',    part:'氧化' },
+  { id:'oh',  name:'氫氧根離子', charge:1, sym:'OH',   part:'氫氧化', poly:true },
+  { id:'no3', name:'硝酸根離子', charge:1, sym:'NO_3', part:'硝酸',   poly:true },
+  { id:'so4', name:'硫酸根離子', charge:2, sym:'SO_4', part:'硫酸',   poly:true },
+  { id:'co3', name:'碳酸根離子', charge:2, sym:'CO_3', part:'碳酸',   poly:true },
+];
+// 依 id 查離子，順便標上正負，讓下游不必再判斷它來自哪張表
+const ION = Object.fromEntries([
+  ...CATIONS.map(i => [i.id, { ...i, sign:+1 }]),
+  ...ANIONS.map(i => [i.id, { ...i, sign:-1 }]),
+]);
+/* 不照「負離子 part ＋ 正離子 part」命名的組合，鍵為「正離子 id|負離子 id」。
+   含 H^+ 的沿用原作的俗名（PROJECT_PLAN D4；H^+ ＋ OH^− 的化學式另寫成 H_2O，見 formulaOf()）；
+   NH_4^+ ＋ OH^− 不叫「氫氧化銨」而叫氨水——無法分離出這種固體（PROJECT_PLAN D12） */
+const SPECIAL_NAMES = {
+  'h|cl':'氯化氫（鹽酸）', 'h|o':'水', 'h|oh':'水', 'h|no3':'硝酸', 'h|so4':'硫酸', 'h|co3':'碳酸',
+  'nh4|oh':'氨水',
+};
+/* 電荷湊得平、現實中卻不存在的組合。照樣配平、照樣給化學式，但不給名稱、改標註，
+   免得學生以為「湊得平就一定有這種物質」（PROJECT_PLAN D12） */
+const NOT_EXIST = new Set(['nh4|o', 'al|co3']);
+const NOT_EXIST_NOTE = '實際上不存在這種化合物';
+const MIXED_NAME = '混合，無法命名';
 
-            return (
-                <div className="relative puzzle-piece" style={{ width: width + (type === 'anion' ? TAB_SIZE : 0), height: height, marginBottom: 1 }}>
-                    <svg width="100%" height="100%" viewBox={`0 0 ${width + (type === 'anion' ? TAB_SIZE : 0)} ${height}`} className={isDragging ? "" : "drop-shadow-sm"}>
-                        <g transform={type === 'anion' ? `translate(${TAB_SIZE}, 0)` : ''}>
-                            <path d={path} className={`${colorClass} stroke-2`} />
-                            <text x={width/2} y={height/2} textAnchor="middle" dominantBaseline="middle" className="fill-white font-bold text-lg pointer-events-none" style={{ fontFamily: "'Noto Sans TC', sans-serif" }}>{displaySymbol}</text>
-                            {!isDragging && onDelete && (
-                                <g className="opacity-0 hover:opacity-100 transition-opacity cursor-pointer group" onClick={handleDeleteClick} onPointerDown={handlePointerDown}>
-                                    <circle cx={width - 12} cy={12} r="8" fill="rgba(0,0,0,0.3)" />
-                                    <text x={width - 12} y={13} textAnchor="middle" dominantBaseline="middle" fill="white" fontSize="10" fontWeight="bold">×</text>
-                                </g>
-                            )}
-                        </g>
-                    </svg>
-                </div>
-            );
-        };
+/* 拼圖片幾何（桌面座標單位；畫面上再乘 UL）。每 1 價佔一格高 unit，格中央一個半圓：
+   正離子右緣是**凹槽**、負離子左緣是**凸榫**——對應「正離子少了電子、負離子多出電子」，
+   電荷湊平時凸榫剛好填滿凹槽（PROJECT_PLAN §3 O2，形狀沿用原作）。
+   MINI 是取件盤裡的縮圖，畫在 --u 上。 */
+const PIECE = { unit:50, w:80, r:14, stroke:2 };
+const MINI  = { unit:12, w:18, r:4,  stroke:1.5 };
+// 依電荷配色（PROJECT_PLAN D5）。邊框取深一階（DESIGN_SPEC 第 3 節儀器繪圖風格）
+const PIECE_COLOR = { pos:{ fill:'#2A6FDB', stroke:'#1E57B0' }, neg:{ fill:'#D64545', stroke:'#A93636' } };
+const SPLIT_GAP = 180;     // 自動拆組時相鄰兩組中心的水平間距下限（PROJECT_PLAN C2），組寬放不下時再加大
+const SNAP_DIST = 150;     // 中心距離小於它就拼進那一組（O3）
+const SNAP_PAD = 40;       // 或落在該組外框再外擴這麼多的範圍內——高的組最下面那片離中心遠，只看中心距會拼不進去
+const GRID = 40;           // 放在空處時吸附的格距（O4）
+const POS_MIN = 50;        // 組中心座標下限，避免拼圖被推出桌面左上角（O4）
+const EDGE_GAP = 30;       // 組的外框（padding＋邊框）與上緣圖示鈕伸出去的量，夾邊、拆組排開時一併留出來
+const DESK_MARGIN = 300;   // 捲動範圍＝最遠那一組的外緣再多這麼多，才能繼續往右下擺（O9）
+// 螢幕 px：移動少於它算「點一下」（C6）。手指點擊天生會抖，5px 在 iPad 上常被誤判成拖曳
+const DRAG_THRESHOLD = { mouse:5, touch:10 };
 
-        const CompoundGroup = ({ group, onDeleteIon, onDeleteGroup, onDragStart, isHighlight, isDraggingSource }) => {
-            const { cations, anions, id, x, y } = group;
-            const totalPos = cations.reduce((acc, c) => acc + c.charge, 0);
-            const totalNeg = anions.reduce((acc, c) => acc + c.charge, 0);
-            const isBalanced = totalPos > 0 && totalNeg > 0 && totalPos === totalNeg;
+/* ═══ 2. state：單一物件，「重設全部」時整個換新 ═══
+   組＝{ id, x, y, cations:[離子 id…], anions:[離子 id…] }。只存 id 不存離子物件，
+   電荷、名稱一律回 ION 查，資料只有一個定義處。
+   groups 陣列與其中的組**一律整個換新、不就地改**——拖曳時拿舊陣列的參照就能原樣還原。 */
+function initState(){
+  return {
+    groups:[],
+    nextId:1,
+    showFormula:false,   // 答案型圖層預設關（PROJECT_PLAN D3）
+    showName:false,
+  };
+}
+let state = initState();
 
-            let result = null;
-            if (isBalanced) {
-                const uniqueCations = [...new Set(cations.map(c => c.id))];
-                const uniqueAnions = [...new Set(anions.map(a => a.id))];
-                if (uniqueCations.length > 1 || uniqueAnions.length > 1) {
-                    result = { formula: "?", name: "混合", isError: true };
-                } else {
-                    const cType = cations[0];
-                    const aType = anions[0];
-                    const cCount = cations.length;
-                    const aCount = anions.length;
-                    const factor = gcd(cCount, aCount);
-                    const finalCCount = cCount / factor;
-                    const finalACount = aCount / factor;
+/* ═══ 3. 模型：純函式，不碰 DOM ═══ */
+function gcd(a, b){ while (b){ [a, b] = [b, a % b]; } return a; }
+function chargeSum(ids){ return ids.reduce((s, id) => s + ION[id].charge, 0); }
+function isBalanced(g){
+  const pos = chargeSum(g.cations), neg = chargeSum(g.anions);
+  return pos > 0 && pos === neg;
+}
+function isMixed(g){ return new Set(g.cations).size > 1 || new Set(g.anions).size > 1; }
 
-                    let cStr = cType.symbol;
-                    if (finalCCount > 1) cStr = cType.isPoly ? `(${cType.symbol})${toSubscript(finalCCount)}` : `${cType.symbol}${toSubscript(finalCCount)}`;
-                    let aStr = aType.symbol;
-                    if (finalACount > 1) aStr = aType.isPoly ? `(${aType.symbol})${toSubscript(finalACount)}` : `${aType.symbol}${toSubscript(finalACount)}`;
-                    let coefficient = factor > 1 ? factor : "";
-                    let formula = `${coefficient}${cStr}${aStr}`;
-                    let name = `${aType.partName}${cType.partName}`;
-                    if (cType.id === 'h') {
-                        if (aType.id === 'cl') name = "氯化氫 (鹽酸)";
-                        else if (aType.id === 'o') name = "水";
-                        else if (aType.id === 'oh') { name = "水"; formula = `${coefficient}H₂O`; }
-                        else if (aType.id === 'no3') name = "硝酸";
-                        else if (aType.id === 'so4') name = "硫酸";
-                        else if (aType.id === 'co3') name = "碳酸";
-                    }
-                    result = { formula, name, isError: false };
-                }
-            }
+// 電荷寫法：1 價只寫正負號（Na^+），多價數字在前（Ca^{2+}）；負號用 U+2212
+function chargeText(ion){
+  const s = ion.sign > 0 ? '+' : '−';
+  return ion.charge === 1 ? s : ion.charge + s;
+}
+function ionFormula(id){ const ion = ION[id]; return `${ion.sym}^{${chargeText(ion)}}`; }
 
-            const containerStyle = isBalanced ? 'bg-white/80 shadow-lg border-2 border-green-400' : 'bg-transparent border-2 border-transparent hover:bg-black/5';
-            const highlightStyle = isHighlight ? 'snap-target-highlight' : '';
-            const visibilityStyle = isDraggingSource ? 'opacity-0 pointer-events-none' : 'opacity-100';
-            
-            const handleDeleteGroupClick = (e) => { e.stopPropagation(); onDeleteGroup(id); };
-            const handlePreventDrag = (e) => { e.stopPropagation(); };
+// 化學式中的一個部分：個數 1 不寫；多原子離子個數 > 1 要加括號（(NH_4)_2SO_4）
+function partFormula(ion, n){
+  if (n === 1) return ion.sym;
+  return ion.poly ? `(${ion.sym})_{${n}}` : `${ion.sym}_{${n}}`;
+}
+/* 只對「已配平、且正負各只有一種」的組有意義；其餘回 null。
+   個數先約分：配平後若還能約分，splitIfReducible() 早就把它拆開了，這裡約分是保險 */
+function formulaOf(g){
+  if (!isBalanced(g) || isMixed(g)) return null;
+  const c = ION[g.cations[0]], a = ION[g.anions[0]];
+  if (c.id === 'h' && a.id === 'oh') return 'H_2O';
+  const f = gcd(g.cations.length, g.anions.length);
+  return partFormula(c, g.cations.length / f) + partFormula(a, g.anions.length / f);
+}
+// 正負各只有一種時的組合鍵（查 SPECIAL_NAMES／NOT_EXIST 用）
+function pairKey(g){ return g.cations[0] + '|' + g.anions[0]; }
+function nameOf(g){
+  if (!isBalanced(g)) return null;
+  if (isMixed(g)) return MIXED_NAME;
+  const key = pairKey(g);
+  if (NOT_EXIST.has(key)) return null;
+  return SPECIAL_NAMES[key] ?? ION[g.anions[0]].part + ION[g.cations[0]].part;
+}
+function noteOf(g){
+  return isBalanced(g) && !isMixed(g) && NOT_EXIST.has(pairKey(g)) ? NOT_EXIST_NOTE : null;
+}
+/* 一組的完整判讀。綠框（balanced）是操作回饋、照常顯示；formula／name／note 是答案，
+   畫面上受卡 2 的兩個開關控制（PROJECT_PLAN D3、D9） */
+function analyze(g){
+  return { balanced:isBalanced(g), mixed:isMixed(g), formula:formulaOf(g), name:nameOf(g), note:noteOf(g) };
+}
 
-            return (
-                <div 
-                    className={`absolute p-2 rounded-xl transition-all duration-200 cursor-move ${containerStyle} ${highlightStyle} ${visibilityStyle}`} 
-                    style={{ left: x, top: y, minWidth: isBalanced ? '200px' : 'auto', transform: 'translate(-50%, -50%)', zIndex: isBalanced ? 10 : 1 }} 
-                    onPointerDown={(e) => onDragStart(e, group)} // 改用 onPointerDown
-                >
-                    <button onClick={handleDeleteGroupClick} onPointerDown={handlePreventDrag} className={`absolute -top-3 -right-3 w-6 h-6 bg-slate-300 hover:bg-red-500 hover:text-white rounded-full flex items-center justify-center text-xs text-slate-600 shadow-sm z-20 transition-colors cursor-pointer ${isBalanced ? 'opacity-100' : 'opacity-0 hover:opacity-100'}`}>✕</button>
-                    <div className="flex justify-center items-start gap-0">
-                        <div className="flex flex-col items-end">
-                            {cations.map((ion, idx) => <PuzzlePiece key={ion.uId} type="cation" data={ion} onDelete={() => onDeleteIon(id, 'cation', idx)} />)}
-                        </div>
-                        <div className="flex flex-col items-start">
-                            {anions.map((ion, idx) => <PuzzlePiece key={ion.uId} type="anion" data={ion} onDelete={() => onDeleteIon(id, 'anion', idx)} />)}
-                        </div>
-                    </div>
-                    {isBalanced && result && !result.isError && (
-                        <div className="mt-3 text-center success-label pointer-events-none">
-                            <div className="text-2xl font-bold text-slate-800" style={{ fontFamily: "'Noto Sans TC', sans-serif" }}>{result.formula}</div>
-                            <div className="text-sm font-bold text-slate-600 bg-green-100 px-2 py-1 rounded-full inline-block mt-1" style={{ fontFamily: "'Noto Sans TC', sans-serif" }}>{result.name}</div>
-                        </div>
-                    )}
-                </div>
-            );
-        };
+/* 把一顆離子併進組裡，回傳新的組（不改原物件）。
+   不同種的離子照樣收下，由 nameOf() 標「混合，無法命名」——
+   **不要改回「同側換成新的那種」**：那會讓學生拖進去的離子無聲消失（PROJECT_PLAN C1） */
+function merge(g, ionId){
+  const side = ION[ionId].sign > 0 ? 'cations' : 'anions';
+  return { ...g, [side]:[...g[side], ionId] };
+}
+// 整組拼進另一組：目標組的位置不動
+function mergeGroups(target, src){
+  return { ...target, cations:[...target.cations, ...src.cations], anions:[...target.anions, ...src.anions] };
+}
+function removeIon(g, side, idx){
+  return { ...g, [side]:g[side].filter((_, i) => i !== idx) };
+}
 
-        const DraggableItem = ({ ion, type, onStartDrag }) => {
-            const chargeStr = (ion.charge > 1 ? toSuperscript(ion.charge) : '') + (type === 'cation' ? '⁺' : '⁻');
-            return (
-                <div 
-                    onPointerDown={(e) => onStartDrag(e, type, ion)} // 改用 onPointerDown
-                    className={`cursor-grab active:cursor-grabbing w-full bg-white border-2 border-slate-200 rounded-xl p-3 flex items-center justify-between group transition-all hover:scale-105 shadow-sm hover:shadow-md mb-3 select-none ${type === 'cation' ? 'hover:border-blue-400 active:bg-blue-50' : 'hover:border-red-400 active:bg-red-50'}`}
-                >
-                    <div className="flex flex-col items-start pointer-events-none">
-                        <span className="font-bold text-lg" style={{ fontFamily: "'Noto Sans TC', sans-serif" }}>{ion.symbol}{chargeStr}</span>
-                        <span className="text-xs text-slate-500">{ion.name}</span>
-                    </div>
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold transition-colors pointer-events-none ${type === 'cation' ? 'bg-blue-100 text-blue-600 group-hover:bg-blue-500' : 'bg-red-100 text-red-600 group-hover:bg-red-500'} text-white`} style={{ backgroundColor: type === 'cation' ? '#3b82f6' : '#ef4444', color: 'white' }}>{type === 'cation' ? '+' : '-'}</div>
-                </div>
-            );
-        };
+/* 配平且能約分（2 個 Na^+ ＋ 2 個 Cl^−）就拆成數組最簡的組，水平排開、以原中心為中點（PROJECT_PLAN C2）。
+   拆出來的組 id 為 null，由 normalize() 配號——純函式不碰 state.nextId */
+function splitIfReducible(g){
+  if (!isBalanced(g) || isMixed(g)) return [g];
+  const f = gcd(g.cations.length, g.anions.length);
+  if (f === 1) return [g];
+  const nc = g.cations.length / f, na = g.anions.length / f;
+  // 間距至少要讓相鄰兩組的外框分開，圖示鈕的命中區才不會互相重疊
+  const unit = { cations:g.cations.slice(0, nc), anions:g.anions.slice(0, na) };
+  const gap = Math.max(SPLIT_GAP, 2 * (groupHalf(unit).x + EDGE_GAP));
+  return Array.from({ length:f }, (_, i) => ({
+    id:null,
+    x:g.x + (i - (f - 1) / 2) * gap,
+    y:g.y,
+    cations:g.cations.slice(i * nc, (i + 1) * nc),
+    anions:g.anions.slice(i * na, (i + 1) * na),
+  }));
+}
+// 一組拼圖本體的半寬、半高（桌面單位）：負離子的凸榫伸進正離子的凹槽，兩欄並排時重疊 r
+function groupHalf(g){
+  const nc = g.cations.length, na = g.anions.length;
+  const w = (nc ? PIECE.w : 0) + (na ? PIECE.w + PIECE.r - (nc ? PIECE.r : 0) : 0);
+  const h = Math.max(chargeSum(g.cations), chargeSum(g.anions)) * PIECE.unit;
+  return { x:w / 2, y:h / 2 };
+}
+/* 每次改動桌面後都走這裡：清掉空組、拆可約分的組、配新號、把整組推回桌面內。
+   只夾「中心點」不夠：Al^{3+} 疊兩片高 300，中心在下限上時上半截會被桌面上緣切掉。
+   拆出來的幾組**整批平移**，不各自夾邊——各自夾會讓靠左緣的兩組疊在一起 */
+function normalize(groups, nextId){
+  const out = [];
+  for (const g of groups){
+    if (!g.cations.length && !g.anions.length) continue;
+    const parts = splitIfReducible(g);
+    let dx = 0, dy = 0;
+    for (const p of parts){
+      const h = groupHalf(p);
+      dx = Math.max(dx, Math.max(POS_MIN, h.x + EDGE_GAP) - p.x);
+      dy = Math.max(dy, Math.max(POS_MIN, h.y + EDGE_GAP) - p.y);
+    }
+    for (const p of parts) out.push({ ...p, id:p.id ?? nextId++, x:p.x + dx, y:p.y + dy });
+  }
+  return { groups:out, nextId };
+}
+function snapToGrid(v){ return Math.max(POS_MIN, Math.round(v / GRID) * GRID); }
+/* (x,y) 要拼進哪一組：落在該組外框外擴 SNAP_PAD 的範圍內、或中心距 < SNAP_DIST 都算候選，
+   取中心最近的那組；沒有就回 null */
+function nearestGroup(groups, x, y, excludeId){
+  let best = null, bestD = Infinity;
+  for (const g of groups){
+    if (g.id === excludeId) continue;
+    const h = groupHalf(g), d = Math.hypot(g.x - x, g.y - y);
+    const inside = Math.abs(x - g.x) <= h.x + SNAP_PAD && Math.abs(y - g.y) <= h.y + SNAP_PAD;
+    if ((inside || d < SNAP_DIST) && d < bestD){ bestD = d; best = g.id; }
+  }
+  return best;
+}
+/* 放下一顆離子：有目標組就拼進去，否則在格點上開新組 */
+function dropIon(groups, ionId, x, y, targetId){
+  if (targetId != null) return groups.map(g => g.id === targetId ? merge(g, ionId) : g);
+  const side = ION[ionId].sign > 0 ? 'cations' : 'anions';
+  return [...groups, { id:null, x:snapToGrid(x), y:snapToGrid(y), cations:[], anions:[], [side]:[ionId] }];
+}
+// 拼圖片本體中心，相對拼圖片左上角（負離子左側多一個凸榫寬）
+function pieceCenter(ionId, d){
+  const ion = ION[ionId];
+  return { x:(ion.sign < 0 ? d.r : 0) + d.w / 2, y:ion.charge * d.unit / 2 };
+}
+/* 拼圖片外形（SVG path）。正離子右緣每格一個向內的半圓凹槽，
+   負離子左緣每格一個向外的半圓凸榫；負離子整片往右挪 r，凸榫才不會畫到 x<0 */
+function piecePath(sign, charge, d){
+  const H = charge * d.unit, W = d.w, R = d.r;
+  if (sign > 0){
+    let p = `M0,0 H${W}`;
+    for (let i = 0; i < charge; i++){
+      const m = i * d.unit + d.unit / 2;
+      p += ` V${m - R} A${R},${R} 0 0 0 ${W},${m + R}`;
+    }
+    return p + ` V${H} H0 Z`;
+  }
+  let p = `M${R + W},0 V${H} H${R}`;
+  for (let i = charge - 1; i >= 0; i--){
+    const m = i * d.unit + d.unit / 2;
+    p += ` V${m + R} A${R},${R} 0 0 1 ${R},${m - R}`;
+  }
+  return p + ' V0 Z';
+}
 
-        const App = () => {
-            const [compounds, setCompounds] = React.useState([]); 
-            const compoundsRef = React.useRef(compounds);
-            compoundsRef.current = compounds;
+/* ═══ 4. 繪製：讀 state 產生畫面，不改 state ═══ */
+/* 簡記法 → 片段陣列（與 DEV_SPEC 4.4 的 parseFormula 同一套語法） */
+function parseFormula(str){
+  const segs = []; let i = 0;
+  while (i < str.length){
+    const ch = str[i];
+    if (ch === '_' || ch === '^'){
+      const kind = ch === '_' ? 'sub' : 'sup'; let t;
+      if (str[i + 1] === '{'){ const end = str.indexOf('}', i + 2); t = str.slice(i + 2, end); i = end + 1; }
+      else { t = str[i + 1]; i += 2; }
+      segs.push({ t, [kind]:true });
+    } else {
+      let j = i;
+      while (j < str.length && str[j] !== '_' && str[j] !== '^') j++;
+      segs.push({ t:str.slice(i, j) }); i = j;
+    }
+  }
+  return segs;
+}
+/* 簡記法 → HTML 節點。用 textContent 逐段組，不拼 innerHTML 字串 */
+function formulaNodes(str){
+  const frag = document.createDocumentFragment();
+  for (const s of parseFormula(str)){
+    if (s.sub || s.sup){
+      const el = document.createElement(s.sub ? 'sub' : 'sup');
+      el.textContent = s.t;
+      frag.append(el);
+    } else frag.append(s.t);
+  }
+  return frag;
+}
 
-            const canvasRef = React.useRef(null);
-            const [showClearConfirm, setShowClearConfirm] = React.useState(false);
-            const [dragState, setDragState] = React.useState({ isDragging: false, type: null, data: null, groupId: null, startX: 0, startY: 0, currentX: 0, currentY: 0, offsetX: 0, offsetY: 0, snapTargetId: null });
-            const dragRef = React.useRef(dragState);
-            dragRef.current = dragState;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/* 一片拼圖。尺寸寫成 calc(<桌面單位>px * var(<放大係數>))：桌面上用 --ul、取件盤縮圖用 --u */
+function pieceEl(ionId, d, scaleVar, withLabel){
+  const ion = ION[ionId];
+  const w = ion.sign > 0 ? d.w : d.w + d.r, h = ion.charge * d.unit;
+  const color = ion.sign > 0 ? PIECE_COLOR.pos : PIECE_COLOR.neg;
+  const el = document.createElement('div');
+  el.className = 'piece';
+  el.style.width = `calc(${w}px * var(${scaleVar}))`;
+  el.style.height = `calc(${h}px * var(${scaleVar}))`;
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', piecePath(ion.sign, ion.charge, d));
+  path.setAttribute('fill', color.fill);
+  path.setAttribute('stroke', color.stroke);
+  path.setAttribute('stroke-width', d.stroke);
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.append(path);
+  el.append(svg);
+  if (withLabel){
+    // 標籤只蓋在本體上，負離子要讓開左邊的凸榫
+    const lb = document.createElement('span');
+    lb.className = 'piece-label';
+    lb.style.left = ion.sign < 0 ? `calc(${d.r}px * var(${scaleVar}))` : '0';
+    lb.style.right = '0';
+    lb.append(formulaNodes(ionFormula(ionId)));
+    el.append(lb);
+  }
+  return el;
+}
 
-            React.useEffect(() => {
-                const handleGlobalPointerMove = (e) => handlePointerMove(e);
-                const handleGlobalPointerUp = (e) => handlePointerUp(e);
-                
-                if (dragState.isDragging) {
-                    window.addEventListener('pointermove', handleGlobalPointerMove);
-                    window.addEventListener('pointerup', handleGlobalPointerUp);
-                    window.addEventListener('pointercancel', handleGlobalPointerUp);
-                }
-                return () => {
-                    window.removeEventListener('pointermove', handleGlobalPointerMove);
-                    window.removeEventListener('pointerup', handleGlobalPointerUp);
-                    window.removeEventListener('pointercancel', handleGlobalPointerUp);
-                };
-            }, [dragState.isDragging]); 
+function renderTray(){
+  for (const [list, colId] of [[CATIONS, 'trayPos'], [ANIONS, 'trayNeg']]){
+    const col = document.getElementById(colId);
+    for (const i of list){
+      const b = document.createElement('button');
+      b.className = 'btn tray-item';
+      b.dataset.ion = i.id;
+      // 窄版會藏起名稱，名稱一律留在 aria-label 給讀螢幕
+      b.setAttribute('aria-label', i.name);
+      const text = document.createElement('span');
+      text.className = 'tray-text';
+      const f = document.createElement('span');
+      f.className = 'tray-f';
+      f.append(formulaNodes(ionFormula(i.id)));
+      const n = document.createElement('span');
+      n.className = 'tray-n';
+      n.textContent = i.name;
+      text.append(f, n);
+      b.append(pieceEl(i.id, MINI, '--u', false), text);
+      col.append(b);
+    }
+  }
+}
 
-            const startDragNew = (e, type, ion) => {
-                e.preventDefault(); // 防止選取
-                // Pointer Event 屬性直接使用
-                const clientX = e.clientX; 
-                const clientY = e.clientY;
-                setDragState({ isDragging: true, type: 'new', dataType: type, data: { ...ion, uId: Date.now() + Math.random() }, startX: clientX, startY: clientY, currentX: clientX, currentY: clientY, offsetX: 0, offsetY: 0, snapTargetId: null });
-            };
+const deskEl = document.getElementById('desk');
+const deskSizeEl = document.getElementById('deskSize');
+const hintEl = document.getElementById('emptyHint');
 
-            const startDragGroup = (e, group) => {
-                e.preventDefault(); e.stopPropagation(); 
-                const clientX = e.clientX; 
-                const clientY = e.clientY;
-                if (!canvasRef.current) return;
-                const canvasRect = canvasRef.current.getBoundingClientRect();
-                const canvasX = group.x + canvasRect.left - canvasRef.current.scrollLeft; const canvasY = group.y + canvasRect.top - canvasRef.current.scrollTop;
-                setDragState({ isDragging: true, type: 'group', groupId: group.id, data: group, startX: clientX, startY: clientY, currentX: clientX, currentY: clientY, offsetX: clientX - canvasX, offsetY: clientY - canvasY, snapTargetId: null });
-            };
+function groupEl(g){
+  const a = analyze(g);
+  const count = g.cations.length + g.anions.length;
+  const el = document.createElement('div');
+  el.className = 'grp' + (count > 1 ? ' multi' : '') + (a.balanced ? ' balanced' : '');
+  el.dataset.id = g.id;
+  // 整組拖曳中途若有重繪（例如切換顯示開關），原位那一組仍要藏著，否則會跟影子同時出現
+  if (drag && drag.moved && drag.kind === 'group' && drag.gid === g.id) el.classList.add('src-hidden');
+  el.style.left = g.x * UL + 'px';
+  el.style.top = g.y * UL + 'px';
 
-            const handlePointerMove = (e) => { if (!dragRef.current.isDragging) return; updateDrag(e.clientX, e.clientY, dragRef.current); };
+  const body = document.createElement('div');
+  body.className = 'grp-body';
+  for (const side of ['cations', 'anions']){
+    if (!g[side].length) continue;
+    const col = document.createElement('div');
+    col.className = 'grp-col';
+    // 負離子的凸榫要伸進正離子的凹槽裡，兩欄才拼得密合
+    if (side === 'anions' && g.cations.length) col.style.marginLeft = `calc(${-PIECE.r}px * var(--ul))`;
+    g[side].forEach((id, idx) => {
+      const p = pieceEl(id, PIECE, '--ul', true);
+      p.dataset.side = side;
+      p.dataset.idx = idx;
+      col.append(p);
+    });
+    body.append(col);
+  }
+  el.append(body);
 
-            const updateDrag = (clientX, clientY, currentState) => {
-                if (!canvasRef.current) return;
-                const canvasRect = canvasRef.current.getBoundingClientRect();
-                const currentCanvasX = clientX - canvasRect.left + canvasRef.current.scrollLeft - currentState.offsetX;
-                const currentCanvasY = clientY - canvasRect.top + canvasRef.current.scrollTop - currentState.offsetY;
-                let minDist = SNAP_DISTANCE; let targetId = null;
-                compoundsRef.current.forEach(g => {
-                    if (currentState.type === 'group' && g.id === currentState.groupId) return;
-                    const dist = Math.sqrt(Math.pow(currentCanvasX - g.x, 2) + Math.pow(currentCanvasY - g.y, 2));
-                    if (dist < minDist) { minDist = dist; targetId = g.id; }
-                });
-                setDragState(prev => ({ ...prev, currentX: clientX, currentY: clientY, snapTargetId: targetId }));
-            };
+  // 答案只在配平後才有，而且各自受卡 2 的開關控制
+  const lines = [];
+  if (state.showFormula && a.formula){
+    const f = document.createElement('span'); f.className = 'f'; f.append(formulaNodes(a.formula)); lines.push(f);
+  }
+  if (state.showName && a.name){
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = a.name; lines.push(n);
+  }
+  // 「不存在」的標註跟著任一答案出現：只開化學式時若不標，學生會把 Al_2(CO_3)_3 當成真的物質
+  if ((state.showFormula || state.showName) && a.note){
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = a.note; lines.push(n);
+  }
+  if (lines.length){
+    const ans = document.createElement('div');
+    ans.className = 'grp-ans';
+    ans.append(...lines);
+    el.append(ans);
+  }
 
-            const handlePointerUp = (e) => {
-                const current = dragRef.current; if (!current.isDragging) return;
-                const moveDist = Math.sqrt(Math.pow(current.currentX - current.startX, 2) + Math.pow(current.currentY - current.startY, 2));
-                if (moveDist < 5 && current.type === 'new') addToCenter(current.dataType, current.data);
-                else finalizeDrop(current);
-                setDragState(prev => ({ ...prev, isDragging: false, data: null, groupId: null, snapTargetId: null }));
-            };
+  // 單顆的組直接拖拼圖片就是移動，不必再多一顆移動鈕（PROJECT_PLAN C9）
+  if (count > 1) el.append(iconBtn('grp-move', 'fa-up-down-left-right', '移動這一組'));
+  el.append(iconBtn('grp-del', 'fa-xmark', '刪除這一組'));
+  return el;
+}
+function iconBtn(cls, icon, label){
+  const b = document.createElement('button');
+  b.className = 'icon-btn ' + cls;
+  b.setAttribute('aria-label', label);
+  const i = document.createElement('i');
+  i.className = 'fa-solid ' + icon;
+  b.append(i);
+  return b;
+}
 
-            const addToCenter = (type, ionData) => {
-                if (!canvasRef.current) return;
-                const canvas = canvasRef.current;
-                const centerX = canvas.scrollLeft + canvas.clientWidth / 2; const centerY = canvas.scrollTop + canvas.clientHeight / 2;
-                let targetId = null; let minDist = SNAP_DISTANCE;
-                compoundsRef.current.forEach(g => {
-                    const dist = Math.sqrt(Math.pow(centerX - g.x, 2) + Math.pow(centerY - g.y, 2));
-                    if (dist < minDist) { minDist = dist; targetId = g.id; }
-                });
-                if (targetId) addIonToGroup(targetId, type, { ...ionData, uId: Date.now() + Math.random() });
-                else {
-                    const offsetX = (Math.random() - 0.5) * 60; const offsetY = (Math.random() - 0.5) * 60;
-                    createNewGroup(centerX + offsetX, centerY + offsetY, type, { ...ionData, uId: Date.now() + Math.random() });
-                }
-            };
+function renderDesk(){
+  for (const el of deskEl.querySelectorAll('.grp')) el.remove();
+  // 捲動範圍要算到組的外緣，不能只算中心：一欄疊很多顆時下半截會超出範圍、捲不到
+  let maxX = 0, maxY = 0;
+  for (const g of state.groups){
+    deskEl.append(groupEl(g));
+    const h = groupHalf(g);
+    maxX = Math.max(maxX, g.x + h.x);
+    maxY = Math.max(maxY, g.y + h.y);
+  }
+  deskSizeEl.style.left = (maxX + DESK_MARGIN) * UL + 'px';
+  deskSizeEl.style.top = (maxY + DESK_MARGIN) * UL + 'px';
+  // 點陣的格點落在 GRID 的整數倍上，與放開時吸附的位置對齊
+  const step = GRID * UL;
+  deskEl.style.backgroundSize = `${step}px ${step}px`;
+  deskEl.style.backgroundPosition = `${-step / 2}px ${-step / 2}px`;
+  hintEl.hidden = state.groups.length > 0;
+}
+function syncControls(){
+  document.getElementById('chkFormula').checked = state.showFormula;
+  document.getElementById('chkName').checked = state.showName;
+}
 
-            const finalizeDrop = (finalState) => {
-                if (!canvasRef.current) return;
-                const canvasRect = canvasRef.current.getBoundingClientRect();
-                let dropX = finalState.currentX - canvasRect.left + canvasRef.current.scrollLeft - finalState.offsetX;
-                let dropY = finalState.currentY - canvasRect.top + canvasRef.current.scrollTop - finalState.offsetY;
-                if (finalState.snapTargetId) {
-                    if (finalState.type === 'new') addIonToGroup(finalState.snapTargetId, finalState.dataType, finalState.data);
-                    else if (finalState.type === 'group') mergeGroups(finalState.groupId, finalState.snapTargetId);
-                    return;
-                }
-                dropX = Math.round(dropX / GRID_SIZE) * GRID_SIZE; dropY = Math.round(dropY / GRID_SIZE) * GRID_SIZE; dropX = Math.max(50, dropX); dropY = Math.max(50, dropY);
-                if (finalState.type === 'new') createNewGroup(dropX, dropY, finalState.dataType, finalState.data);
-                else if (finalState.type === 'group') setCompounds(prev => prev.map(g => (g.id === finalState.groupId ? { ...g, x: dropX, y: dropY } : g)));
-            };
+/* ═══ 5. 互動 ═══ */
+const appEl = document.getElementById('app');
+const ghostEl = document.getElementById('ghost');
 
-            const createNewGroup = (x, y, type, item) => {
-                setCompounds(prev => [...prev, { id: Date.now() + Math.random(), x, y, cations: type === 'cation' ? [item] : [], anions: type === 'anion' ? [item] : [] }]);
-            };
+function commit(groups){
+  const r = normalize(groups, state.nextId);
+  state.groups = r.groups;
+  state.nextId = r.nextId;
+  renderDesk();
+}
+function toWorld(cx, cy){
+  const r = deskEl.getBoundingClientRect();
+  return { x:(cx - r.left + deskEl.scrollLeft) / UL, y:(cy - r.top + deskEl.scrollTop) / UL };
+}
+/* 放開點落在哪裡：桌面／取件盤（含 <900px 的設定面板，整個左欄都算）／其他地方 */
+function zoneAt(cx, cy){
+  const el = document.elementFromPoint(cx, cy);
+  if (!el) return 'out';
+  if (el.closest('#desk')) return 'desk';
+  if (el.closest('#tray, #panelSettings')) return 'tray';
+  return 'out';
+}
+// 點一下取件盤：放到桌面目前可見範圍的中央，附近有組就拼進去（PROJECT_PLAN C6）
+function placeAtCenter(ionId){
+  const x = (deskEl.scrollLeft + deskEl.clientWidth / 2) / UL;
+  const y = (deskEl.scrollTop + deskEl.clientHeight / 2) / UL;
+  commit(dropIon(state.groups, ionId, x, y, nearestGroup(state.groups, x, y, null)));
+}
 
-            const addIonToGroup = (groupId, type, item) => {
-                setCompounds(prev => {
-                    const nextCompounds = prev.map(group => {
-                        if (group.id !== groupId) return group;
-                        return mergeLogic(group, type === 'cation' ? [item] : [], type === 'anion' ? [item] : []);
-                    });
-                    return processCompoundsSplitting(nextCompounds);
-                });
-            };
+/* 拖曳。三種：new＝從取件盤拿新的、ion＝從桌面拆一顆出來、group＝整組移動。
+   pointer capture 掛在 #app 而不是被按下的元素：拆出離子時那一組會重繪，
+   原本的拼圖片元素被移除，capture 掛在它身上就會中途斷掉。 */
+let drag = null;
+function beginDrag(e, info){
+  if (e.button !== 0) return;
+  // 殘留的滑鼠拖曳＝放開事件遺失了：滑鼠只有一支，新的按下代表舊的早已放開。
+  // 不清掉的話 drag 永遠不是 null，之後每一次拖曳都會被下一行擋掉（整支模擬卡死）
+  if (drag && drag.pointerType === 'mouse' && e.pointerType === 'mouse') cancelDrag();
+  if (drag) return;   // 另一指正在拖：不支援多指同時拖
+  e.preventDefault();
+  drag = { ...info, pointerId:e.pointerId, pointerType:e.pointerType, sx:e.clientX, sy:e.clientY, moved:false,
+           zone:'out', target:null, snapshot:null, leftTray:false };
+  // capture 失敗（非作用中的 pointer）時拖曳照樣能動：move/up 本來就會冒泡到 #app，
+  // 只是拖出視窗外會收不到放開。不包起來的話，例外會讓拖曳整個斷掉
+  try { appEl.setPointerCapture(e.pointerId); } catch (err) { /* 見上 */ }
+}
+document.getElementById('tray').addEventListener('pointerdown', e => {
+  const b = e.target.closest('.tray-item');
+  if (!b) return;
+  // 新拿的離子以本體中心對準手指
+  const c = pieceCenter(b.dataset.ion, PIECE);
+  beginDrag(e, { kind:'new', ionId:b.dataset.ion, gx:c.x * UL, gy:c.y * UL, origin:b });
+});
+deskEl.addEventListener('pointerdown', e => {
+  const grp = e.target.closest('.grp');
+  if (!grp) return;
+  const gid = +grp.dataset.id;
+  if (e.target.closest('.grp-move')){
+    const g = state.groups.find(g => g.id === gid);
+    const w = toWorld(e.clientX, e.clientY);
+    beginDrag(e, { kind:'group', gid, off:{ x:w.x - g.x, y:w.y - g.y } });
+    return;
+  }
+  const p = e.target.closest('.piece');
+  if (!p) return;
+  const g = state.groups.find(g => g.id === gid);
+  const side = p.dataset.side, idx = +p.dataset.idx;
+  // 拆出來的那一片維持手指按住的相對位置，不會跳一下
+  const r = p.getBoundingClientRect();
+  beginDrag(e, { kind:'ion', gid, side, idx, ionId:g[side][idx], gx:e.clientX - r.left, gy:e.clientY - r.top });
+});
 
-            const mergeGroups = (sourceId, targetId) => {
-                setCompounds(prev => {
-                    const sourceGroup = prev.find(g => g.id === sourceId);
-                    if (!sourceGroup) return prev;
-                    const filtered = prev.filter(g => g.id !== sourceId);
-                    const merged = filtered.map(g => {
-                        if (g.id === targetId) return mergeLogic(g, sourceGroup.cations, sourceGroup.anions);
-                        return g;
-                    });
-                    return processCompoundsSplitting(merged);
-                });
-            };
+function liftDrag(){
+  drag.moved = true;
+  drag.snapshot = state.groups;
+  if (drag.kind === 'ion'){
+    state.groups = state.groups
+      .map(g => g.id === drag.gid ? removeIon(g, drag.side, drag.idx) : g)
+      .filter(g => g.cations.length || g.anions.length);
+    renderDesk();
+  }
+  if (drag.kind === 'group'){
+    // 拖曳中會直接改這一組的座標，先換成副本，snapshot 裡的原物件才不會被改到
+    state.groups = state.groups.map(g => g.id === drag.gid ? { ...g } : g);
+    const src = deskEl.querySelector(`.grp[data-id="${drag.gid}"]`);
+    // 影子以組中心為原點（.grp 自帶 translate(-50%,-50%)），moveDrag 只要平移影子本身
+    const clone = src.cloneNode(true);
+    clone.classList.remove('snap');
+    clone.style.left = '0';
+    clone.style.top = '0';
+    ghostEl.replaceChildren(clone);
+    src.classList.add('src-hidden');
+  } else {
+    ghostEl.replaceChildren(pieceEl(drag.ionId, PIECE, '--ul', true));
+  }
+  ghostEl.hidden = false;
+}
+function moveDrag(cx, cy){
+  const zone = zoneAt(cx, cy);
+  let center;
+  if (drag.kind === 'group'){
+    const g = state.groups.find(g => g.id === drag.gid);
+    // 防呆：拖曳中這一組不見了（理論上其他操作都已鎖住）就放棄這次拖曳，不要讓例外把 drag 卡住
+    if (!g){ cancelDrag(); return; }
+    const w = toWorld(cx, cy);
+    g.x = w.x - drag.off.x;
+    g.y = w.y - drag.off.y;
+    ghostEl.style.transform = `translate(${cx - drag.off.x * UL}px, ${cy - drag.off.y * UL}px)`;
+    center = { x:g.x, y:g.y };
+  } else {
+    ghostEl.style.transform = `translate(${cx - drag.gx}px, ${cy - drag.gy}px)`;
+    const w = toWorld(cx - drag.gx, cy - drag.gy), c = pieceCenter(drag.ionId, PIECE);
+    center = { x:w.x + c.x, y:w.y + c.y };
+  }
+  ghostEl.classList.toggle('returning', zone === 'tray');
+  if (zone !== 'tray') drag.leftTray = true;
+  drag.zone = zone;
+  drag.center = center;
+  drag.target = zone === 'desk'
+    ? nearestGroup(state.groups, center.x, center.y, drag.kind === 'group' ? drag.gid : null) : null;
+  for (const el of deskEl.querySelectorAll('.grp')) el.classList.toggle('snap', +el.dataset.id === drag.target);
+}
+appEl.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  // 滑鼠移動時按鍵已經沒按著＝放開事件在別處遺失了，當成中斷處理
+  if (drag.pointerType === 'mouse' && e.buttons === 0){ cancelDrag(); return; }
+  if (!drag.moved){
+    const th = drag.pointerType === 'mouse' ? DRAG_THRESHOLD.mouse : DRAG_THRESHOLD.touch;
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < th) return;
+    liftDrag();
+  }
+  moveDrag(e.clientX, e.clientY);
+});
 
-            const mergeLogic = (baseGroup, newCations, newAnions) => {
-                let finalCations = [...baseGroup.cations]; let finalAnions = [...baseGroup.anions];
-                if (newCations.length > 0) {
-                    const newType = newCations[0].id; const existingType = finalCations.length > 0 ? finalCations[0].id : null;
-                    if (existingType && existingType !== newType) finalCations = newCations; else finalCations = [...finalCations, ...newCations];
-                }
-                if (newAnions.length > 0) {
-                    const newType = newAnions[0].id; const existingType = finalAnions.length > 0 ? finalAnions[0].id : null;
-                    if (existingType && existingType !== newType) finalAnions = newAnions; else finalAnions = [...finalAnions, ...newAnions];
-                }
-                return { ...baseGroup, cations: finalCations, anions: finalAnions };
-            };
+/* 放開：
+   桌面 → 有目標組就拼進去，否則吸到格點（整組則移到格點）
+   取件盤 → 收走：新離子等於沒拿、拆出的離子或整組從桌面移除（PROJECT_PLAN C7、C8）
+   其他地方（頂欄、導覽列、視窗外）或被系統中斷 → 一切恢復成按下前的樣子 */
+// 放開與中斷共用的收尾：清掉 drag、收起影子、放掉 capture，回傳這次拖曳的資料
+function finishDrag(){
+  const d = drag;
+  drag = null;
+  ghostEl.hidden = true;
+  ghostEl.classList.remove('returning');
+  ghostEl.replaceChildren();
+  try { if (appEl.hasPointerCapture(d.pointerId)) appEl.releasePointerCapture(d.pointerId); } catch (err) { /* 已失效的 pointer，沒有 capture 可放 */ }
+  return d;
+}
+// 中斷：一切恢復成按下前的樣子
+function cancelDrag(){
+  if (!drag) return;
+  const d = finishDrag();
+  if (d.moved) state.groups = d.snapshot;
+  renderDesk();
+}
+function endDrag(e){
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  if (drag.moved) moveDrag(e.clientX, e.clientY);
+  if (!drag) return;   // moveDrag 防呆時已經取消
+  const d = finishDrag();
 
-            const handleDeleteIon = (groupId, type, idx) => {
-                setCompounds(prev => prev.map(group => {
-                    if (group.id !== groupId) return group;
-                    if (type === 'cation') { const newArr = [...group.cations]; newArr.splice(idx, 1); return { ...group, cations: newArr }; }
-                    else { const newArr = [...group.anions]; newArr.splice(idx, 1); return { ...group, anions: newArr }; }
-                }).filter(g => g.cations.length > 0 || g.anions.length > 0)); 
-            };
+  if (!d.moved){
+    if (d.kind === 'new') placeAtCenter(d.ionId);
+    return;
+  }
+  // 從取件盤拿起、手指沒離開取件盤又放回同一格＝點一下時手抖，照點一下處理。
+  // 不這樣做的話，抖動超過門檻會被當成「拿起又放回」，學生點了卻什麼都沒出現
+  if (d.kind === 'new' && d.zone === 'tray' && !d.leftTray){
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    if (el && el.closest('.tray-item') === d.origin){ placeAtCenter(d.ionId); return; }
+  }
+  if (d.zone === 'out'){
+    state.groups = d.snapshot;
+    renderDesk();
+    return;
+  }
+  let groups = state.groups;
+  if (d.zone === 'tray'){
+    if (d.kind === 'group') groups = groups.filter(g => g.id !== d.gid);
+  } else if (d.kind === 'group'){
+    const src = groups.find(g => g.id === d.gid);
+    groups = d.target != null
+      ? groups.filter(g => g.id !== d.gid).map(g => g.id === d.target ? mergeGroups(g, src) : g)
+      : groups.map(g => g.id === d.gid ? { ...g, x:snapToGrid(g.x), y:snapToGrid(g.y) } : g);
+  } else {
+    groups = dropIon(groups, d.ionId, d.center.x, d.center.y, d.target);
+  }
+  commit(groups);
+}
+appEl.addEventListener('pointerup', endDrag);
+// 系統中斷（iPad 手勢、瀏覽器接手捲動）、capture 被收走、切換視窗或分頁：都當中斷。
+// 漏接任何一種，drag 就停在非 null，之後的拖曳全部被 beginDrag 擋掉
+for (const ev of ['pointercancel', 'lostpointercapture'])
+  appEl.addEventListener(ev, e => { if (drag && e.pointerId === drag.pointerId) cancelDrag(); });
+window.addEventListener('blur', cancelDrag);
+document.addEventListener('visibilitychange', () => { if (document.hidden) cancelDrag(); });
 
-            const handleDeleteGroup = (groupId) => setCompounds(prev => prev.filter(g => g.id !== groupId));
-            const handleClearClick = () => setShowClearConfirm(true);
-            const confirmClear = () => { setCompounds([]); setShowClearConfirm(false); };
+/* 拖曳進行中，其他會改桌面的操作一律不理（另一指按 ×、按重設全部、鍵盤放離子）：
+   拖曳結束時會用 snapshot 還原或在 state 上接著改，中途被別的操作換掉 state，
+   結果不是拋例外卡死，就是把剛做的重設又復原回去 */
+// 鍵盤操作取件盤（Enter／空白鍵）。滑鼠與觸控的點一下已在 endDrag 處理，click 的 detail ≥ 1 時略過，避免放兩顆
+document.getElementById('tray').addEventListener('click', e => {
+  if (e.detail !== 0 || drag) return;
+  const b = e.target.closest('.tray-item');
+  if (b) placeAtCenter(b.dataset.ion);
+});
+deskEl.addEventListener('click', e => {
+  const del = e.target.closest('.grp-del');
+  if (!del || drag) return;
+  const gid = +del.closest('.grp').dataset.id;
+  commit(state.groups.filter(g => g.id !== gid));
+});
 
-            return (
-                <div className="flex flex-col h-full bg-slate-100 relative">
-                    {showClearConfirm && (
-                        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/20 backdrop-blur-sm" onClick={() => setShowClearConfirm(false)}>
-                            <div className="bg-white p-6 rounded-2xl shadow-xl modal-anim border-2 border-slate-100" onClick={(e) => e.stopPropagation()}>
-                                <h3 className="text-lg font-bold text-slate-700 mb-2">確定要清空嗎？</h3>
-                                <p className="text-slate-500 mb-6">桌面上所有的化合物都會消失。</p>
-                                <div className="flex justify-end gap-3">
-                                    <button onClick={() => setShowClearConfirm(false)} className="px-4 py-2 text-slate-500 hover:bg-slate-100 rounded-lg font-bold transition-colors">取消</button>
-                                    <button onClick={confirmClear} className="px-6 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg font-bold shadow-md transition-colors">確認清空</button>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                    {dragState.isDragging && (
-                        <div className="dragging-item" style={{ left: dragState.currentX, top: dragState.currentY }}>
-                            {dragState.type === 'new' ? (
-                                <div className="scale-110 pointer-events-none"><PuzzlePiece type={dragState.dataType} data={dragState.data} isDragging={true} /></div>
-                            ) : (
-                                <div className="scale-105 pointer-events-none">
-                                    <div className="flex">
-                                        <div className="flex flex-col items-end">{dragState.data.cations.map((ion, idx) => <PuzzlePiece key={idx} type="cation" data={ion} isDragging={true} />)}</div>
-                                        <div className="flex flex-col items-start">{dragState.data.anions.map((ion, idx) => <PuzzlePiece key={idx} type="anion" data={ion} isDragging={true} />)}</div>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    )}
-                    <header className="bg-white shadow-md p-4 flex justify-between items-center z-20 relative">
-                        <div className="flex items-center gap-2"><div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center text-white font-bold shadow">ion</div><h1 className="text-xl font-bold text-slate-700 hidden md:block">離子化合物實驗室</h1></div>
-                        <div className="text-sm text-slate-500 font-medium hidden sm:block">💡 點擊或拖曳建立離子｜放開自動吸附</div>
-                        <button onClick={handleClearClick} className="bg-slate-200 hover:bg-slate-300 text-slate-600 px-4 py-2 rounded-full transition-colors font-bold text-sm flex items-center gap-2"><span>🗑️</span> 清空全部</button>
-                    </header>
-                    <div className="flex-1 flex overflow-hidden">
-                        <div className="w-64 bg-white border-r border-slate-200 flex flex-col shadow-lg z-10">
-                            <div className="p-4 bg-blue-50 text-blue-800 font-bold text-center border-b border-blue-100">正離子 (陽離子)</div>
-                            <div className="overflow-y-auto p-4 flex-1 scrollbar-hide select-none">{CATIONS.map(ion => <DraggableItem key={ion.id} ion={ion} type="cation" onStartDrag={startDragNew} />)}</div>
-                        </div>
-                        <div ref={canvasRef} className="flex-1 relative bg-grid overflow-auto cursor-crosshair touch-pan-x touch-pan-y" style={{ minWidth: '300px' }}>
-                            {compounds.length === 0 && <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-40"><div className="text-center p-8 border-4 border-dashed border-slate-300 rounded-3xl"><p className="text-4xl mb-4">🖐️</p><p className="text-2xl font-bold text-slate-400 mb-2">拖曳離子到這裡</p></div></div>}
-                            {compounds.map(group => <CompoundGroup key={group.id} group={group} onDeleteIon={handleDeleteIon} onDeleteGroup={handleDeleteGroup} onDragStart={startDragGroup} isHighlight={dragState.snapTargetId === group.id} isDraggingSource={dragState.isDragging && dragState.groupId === group.id} />)}
-                            <div className="w-full h-[500px] pointer-events-none"></div>
-                        </div>
-                        <div className="w-64 bg-white border-l border-slate-200 flex flex-col shadow-lg z-10">
-                            <div className="p-4 bg-red-50 text-red-800 font-bold text-center border-b border-red-100">負離子 (陰離子)</div>
-                            <div className="overflow-y-auto p-4 flex-1 scrollbar-hide select-none">{ANIONS.map(ion => <DraggableItem key={ion.id} ion={ion} type="anion" onStartDrag={startDragNew} />)}</div>
-                        </div>
-                    </div>
-                </div>
-            );
-        };
+document.getElementById('chkFormula').addEventListener('change', e => { state.showFormula = e.target.checked; renderDesk(); });
+document.getElementById('chkName').addEventListener('change', e => { state.showName = e.target.checked; renderDesk(); });
 
-        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
-    </script>
+/* 「重設全部」（左欄最底下）＝state 整個換新：桌面清空、顯示開關回到預設關。
+   本模擬沒有播放控制，所以沒有「重設這一輪」（DEV_SPEC 第 1 節「兩種重設」） */
+function resetAll(){
+  cancelDrag();   // 保險：按鈕在拖曳中已鎖住，這裡再擋一次，免得拖曳結束時把舊桌面還原回來
+  state = initState();
+  syncControls();
+  renderDesk();
+}
+// 桌面上有東西才問：清掉就回不來（PROJECT_PLAN D10）；桌面是空的就直接重設（C10）
+document.getElementById('btnResetAll').addEventListener('click', () => {
+  if (drag) return;
+  if (state.groups.length) openModal('confirmModal');
+  else resetAll();
+});
+document.getElementById('btnConfirmReset').addEventListener('click', () => {
+  closeModals();
+  resetAll();
+});
+
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModals(){ for (const m of document.querySelectorAll('.modal.open')) m.classList.remove('open'); }
+document.getElementById('btnHelp').addEventListener('click', () => openModal('helpModal'));
+for (const m of document.querySelectorAll('.modal')){
+  m.addEventListener('click', e => {
+    if (e.target === m || e.target.closest('[data-close]')) closeModals();
+  });
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(); });
+
+// <900px：設定以浮出面板呈現
+document.getElementById('tabSettings').addEventListener('click', e => {
+  const on = document.body.classList.toggle('show-settings');
+  e.currentTarget.setAttribute('aria-pressed', String(on));
+});
+
+/* ═══ 7. 初始化 ═══ */
+/* 導覽列右側的署名：第一行版本號、第二行 by 作者；作者留空時只掛版本號 */
+{
+  const meta = document.getElementById('navMeta');
+  const v = document.createElement('span');
+  v.textContent = APP_VERSION;
+  meta.append(v);
+  if (APP_AUTHOR){
+    const a = document.createElement('span');
+    a.textContent = 'by ' + APP_AUTHOR;
+    meta.append(a);
+  }
+}
+
+// 實體像素只算這一處：uiScale() 與 layoutScale() 都要判裝置級別，兩邊各寫一次就是
+// 同一個常數出現兩個字面量（DEV_SPEC 第 1 節「單一真相來源」）
+function physPx(){
+  const sw = Math.max(window.screen.width || 0, window.innerWidth || 0) || 1280;
+  return sw * (window.devicePixelRatio || 1);
+}
+// UI 等比放大（DEV_SPEC 5.4）：依「實體像素」判裝置級別，不是 CSS 寬度、也不是斷點
+function uiScale(){
+  // 網址帶 ?u=1.8 直接指定倍率，蓋過自動判定——screen API 在部分環境一直回 0，不能當唯一手段
+  const forced = parseFloat(new URLSearchParams(location.search).get('u'));
+  if (forced > 0) return clampScale(forced);
+  const sw = Math.max(window.screen.width || 0, window.innerWidth || 0) || 1280;
+  const cssW = window.innerWidth || sw;
+  const phys = physPx();
+  let u;
+  if (phys >= 3000){
+    // 教室觸控大屏：與 CSS 寬度成正比，字的實際物理高度才不隨系統縮放設定改變
+    u = cssW / 1920 * 1.15;
+  } else if (phys >= 2000){
+    u = 1.15;   // 平板：把 12–13px 的主體字拉過 14px 的近距離可讀底線
+  } else {
+    u = 1;      // 桌機：坐 60 cm 看，現況已夠清楚
+  }
+  return clampScale(u);
+}
+// 放大到版面容不下時，flex 會被擠成負值、桌面被吃到剩幾十 px 高
+function clampScale(u){
+  const cssW = window.innerWidth || 1280, cssH = window.innerHeight || 800;
+  return Math.max(1, Math.min(u, 4, cssW / 900, cssH / 620));
+}
+// 版面放大係數：平板只放大字級（--ul 維持 1），教室大屏與手動 ?u= 連版面一起放大
+function layoutScale(u){
+  const forced = parseFloat(new URLSearchParams(location.search).get('u'));
+  return (forced > 0 || physPx() >= 3000) ? u : 1;
+}
+let U = uiScale(), UL = layoutScale(U);
+// 初值也必須無條件寫進 CSS：只在「值有變化」時才寫的話，載入當下就是終值時 --u 會一直停在 1
+function writeScale(){
+  document.documentElement.style.setProperty('--u', String(U));
+  document.documentElement.style.setProperty('--ul', String(UL));
+}
+writeScale();
+function applyScale(){
+  const u = uiScale(), ul = layoutScale(u);
+  if (Math.abs(u - U) < 1e-6 && Math.abs(ul - UL) < 1e-6) return false;
+  U = u; UL = ul;
+  writeScale();
+  return true;
+}
+// screen API 在頁面剛載入時可能回報 0 → load 後補算一次；視窗被拖到另一台螢幕時也要重算。
+// UL 變了，桌面上每一組的畫面座標（g.x × UL）都要重排
+function onResize(){ if (applyScale()) renderDesk(); }
+window.addEventListener('load', onResize);
+window.addEventListener('resize', onResize);
+
+// 全螢幕（DEV_SPEC 5.2）：API 不存在就把按鈕藏起來，不留無效按鈕
+const fullBtn = document.getElementById('btnFull');
+// iPadOS Safari 對非影片元素有時只設 webkitIsFullScreen，三個旗標一起看才判得準
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement
+                        || document.webkitIsFullScreen);
+// 教室大屏的 exitFullscreen 會回報成功、畫面卻沒退出——那裡的狀態機不可信，只能量視窗高度
+const isViewportFull = () => window.innerHeight >= (window.screen.height || 0) - 2;
+// 退出依序試每一種實作，不是只呼叫存在的第一個（大屏踩過，見 DEV_SPEC 5.2）
+function exitFull(){
+  const fns = [document.exitFullscreen, document.webkitExitFullscreen,
+               document.mozCancelFullScreen, document.msExitFullscreen]
+              .filter(f => typeof f === 'function');
+  if (!fns.length) return;
+  const run = i => { try { Promise.resolve(fns[i].call(document)).catch(() => {}); } catch (e) {} };
+  run(0);
+  if (fns.length > 1) setTimeout(() => { if (isViewportFull()) run(1); }, 150);
+}
+// 狀態必須看得見：圖示恆定不變的話，全螢幕相關的 bug 根本無從診斷
+function syncFullBtn(){
+  const on = isFull();
+  fullBtn.querySelector('i').className = 'fa-solid ' + (on ? 'fa-compress' : 'fa-expand');
+  fullBtn.setAttribute('aria-label', on ? '離開全螢幕' : '全螢幕');
+}
+if (appEl.requestFullscreen || appEl.webkitRequestFullscreen){
+  fullBtn.addEventListener('click', () => {
+    if (isFull()) { exitFull(); return; }
+    const enter = (appEl.requestFullscreen || appEl.webkitRequestFullscreen).bind(appEl);
+    try { Promise.resolve(enter()).catch(() => {}); } catch (e) {}
+  });
+  // 用 Esc 或系統手勢離開時圖示也要跟著切回來
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange'])
+    document.addEventListener(ev, syncFullBtn);
+  syncFullBtn();
+} else fullBtn.hidden = true;
+
+renderTray();
+syncControls();
+renderDesk();
+</script>
 </body>
 </html>
