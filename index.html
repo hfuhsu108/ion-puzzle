@@ -147,7 +147,7 @@ label.check input:checked+.box i{visibility:visible}
 /* 一組＝一個化合物（或還沒湊好的離子堆）。(x,y) 是拼圖本體的中心，答案標籤與兩顆圖示鈕都絕對定位、不影響中心 */
 .grp{position:absolute;transform:translate(-50%,-50%);padding:8px;border:2px dashed transparent;border-radius:12px}
 .grp.multi{border-color:#C4D3E8}
-/* 配平的綠框是操作回饋（電荷湊平了），不是答案，所以不受卡 2 的開關控制（PROJECT_PLAN D9） */
+/* 綠框是操作回饋，不是答案，所以不受卡 2 的開關控制（PROJECT_PLAN D9）；亮框條件見 isCorrect()（D15） */
 .grp.balanced{border-style:solid;border-color:var(--c-ok);background:rgba(255,255,255,.75)}
 .grp.snap{border-style:solid;border-color:var(--c-primary);background:var(--c-primary-soft)}
 /* 整組拖曳時原位那一組藏起來，由跟手的影子（#ghost）代替：原組留在桌面裡，
@@ -202,7 +202,6 @@ label.check input:checked+.box i{visibility:visible}
   .tray-lbl{flex:none;width:3.5em}
   .tray-lbl .alt{display:none}
   .btn.tray-item{flex:none;min-height:44px;touch-action:pan-x}
-  .tray-n{display:none}
   .mobile-tabs{display:flex}
   #panelSettings{display:none}
   body.show-settings #panelSettings{display:flex;grid-column:1;grid-row:1;align-self:end;max-height:100%;z-index:5;
@@ -339,15 +338,15 @@ const NOT_EXIST_NOTE = '實際上不存在這種化合物';
 const MIXED_NAME = '混合，無法命名';
 
 /* 拼圖片幾何（桌面座標單位；畫面上再乘 UL）。每 1 價佔一格高 unit，格中央一個半圓：
-   正離子右緣是**凹槽**、負離子左緣是**凸榫**——對應「正離子少了電子、負離子多出電子」，
-   電荷湊平時凸榫剛好填滿凹槽（PROJECT_PLAN §3 O2，形狀沿用原作）。
+   正離子右緣是**凹槽**、負離子左緣是**凸榫**，電荷湊平時凸榫剛好填滿凹槽（PROJECT_PLAN §3 O2，形狀沿用原作）。
+   對學生只說「拼圖格數＝電荷數」，**不要解釋成少掉／多出的電子**——國中只教電荷配平（D16）。
    MINI 是取件盤裡的縮圖，畫在 --u 上。 */
 const PIECE = { unit:50, w:80, r:14, stroke:2 };
 const MINI  = { unit:12, w:18, r:4,  stroke:1.5 };
 // 依電荷配色（PROJECT_PLAN D5）。邊框取深一階（DESIGN_SPEC 第 3 節儀器繪圖風格）
 const PIECE_COLOR = { pos:{ fill:'#2A6FDB', stroke:'#1E57B0' }, neg:{ fill:'#D64545', stroke:'#A93636' } };
 const SPLIT_GAP = 180;     // 自動拆組時相鄰兩組中心的水平間距下限（PROJECT_PLAN C2），組寬放不下時再加大
-const SNAP_DIST = 150;     // 中心距離小於它就拼進那一組（O3）
+const SNAP_DIST = 100;     // 中心距離小於它就拼進那一組（O3）。舊版 150 時兩片還隔著半片寬就吸過去（D17）
 const SNAP_PAD = 40;       // 或落在該組外框再外擴這麼多的範圍內——高的組最下面那片離中心遠，只看中心距會拼不進去
 const GRID = 40;           // 放在空處時吸附的格距（O4）
 const POS_MIN = 50;        // 組中心座標下限，避免拼圖被推出桌面左上角（O4）
@@ -412,10 +411,15 @@ function nameOf(g){
 function noteOf(g){
   return isBalanced(g) && !isMixed(g) && NOT_EXIST.has(pairKey(g)) ? NOT_EXIST_NOTE : null;
 }
-/* 一組的完整判讀。綠框（balanced）是操作回饋、照常顯示；formula／name／note 是答案，
+/* 綠框的條件比「電荷湊平」嚴：Na^+＋K^+＋2Cl^− 總電荷也是 0，亮綠框會教出「湊平就是對的化學式」
+   的策略（PROJECT_PLAN D15）。化學式、拆組仍看 isBalanced()，不要把兩者合併 */
+function isCorrect(g){
+  return isBalanced(g) && !isMixed(g) && !NOT_EXIST.has(pairKey(g));
+}
+/* 一組的完整判讀。綠框（correct）是操作回饋、照常顯示；formula／name／note 是答案，
    畫面上受卡 2 的兩個開關控制（PROJECT_PLAN D3、D9） */
 function analyze(g){
-  return { balanced:isBalanced(g), mixed:isMixed(g), formula:formulaOf(g), name:nameOf(g), note:noteOf(g) };
+  return { balanced:isBalanced(g), correct:isCorrect(g), mixed:isMixed(g), formula:formulaOf(g), name:nameOf(g), note:noteOf(g) };
 }
 
 /* 把一顆離子併進組裡，回傳新的組（不改原物件）。
@@ -494,6 +498,27 @@ function dropIon(groups, ionId, x, y, targetId){
   if (targetId != null) return groups.map(g => g.id === targetId ? merge(g, ionId) : g);
   const side = ION[ionId].sign > 0 ? 'cations' : 'anions';
   return [...groups, { id:null, x:snapToGrid(x), y:snapToGrid(y), cations:[], anions:[], [side]:[ionId] }];
+}
+/* 點一下取件盤時放新離子的格點：從 (x,y) 由內往外一圈圈找，取第一個不與任何組外框重疊的。
+   疊在既有的組上，看起來就像被併進去了（D17）。找不到就放回 (x,y) */
+function freeSpot(groups, ionId, x, y){
+  const side = ION[ionId].sign > 0 ? 'cations' : 'anions';
+  const h = groupHalf({ cations:[], anions:[], [side]:[ionId] });
+  const cx = snapToGrid(x), cy = snapToGrid(y);
+  const clear = (px, py) => px >= h.x + EDGE_GAP && py >= h.y + EDGE_GAP && groups.every(g => {
+    const gh = groupHalf(g);
+    return Math.abs(px - g.x) >= h.x + gh.x + EDGE_GAP || Math.abs(py - g.y) >= h.y + gh.y + EDGE_GAP;
+  });
+  for (let r = 0; r <= 20; r++){
+    let best = null, bestD = Infinity;
+    for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++){
+      if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+      const px = cx + i * GRID, py = cy + j * GRID, d = Math.hypot(px - cx, py - cy);
+      if (d < bestD && clear(px, py)){ bestD = d; best = { x:px, y:py }; }
+    }
+    if (best) return best;
+  }
+  return { x:cx, y:cy };
 }
 // 拼圖片本體中心，相對拼圖片左上角（負離子左側多一個凸榫寬）
 function pieceCenter(ionId, d){
@@ -617,7 +642,7 @@ function groupEl(g){
   const a = analyze(g);
   const count = g.cations.length + g.anions.length;
   const el = document.createElement('div');
-  el.className = 'grp' + (count > 1 ? ' multi' : '') + (a.balanced ? ' balanced' : '');
+  el.className = 'grp' + (count > 1 ? ' multi' : '') + (a.correct ? ' balanced' : '');
   el.dataset.id = g.id;
   // 整組拖曳中途若有重繪（例如切換顯示開關），原位那一組仍要藏著，否則會跟影子同時出現
   if (drag && drag.moved && drag.kind === 'group' && drag.gid === g.id) el.classList.add('src-hidden');
@@ -721,11 +746,13 @@ function zoneAt(cx, cy){
   if (el.closest('#tray, #panelSettings')) return 'tray';
   return 'out';
 }
-// 點一下取件盤：放到桌面目前可見範圍的中央，附近有組就拼進去（PROJECT_PLAN C6）
+/* 點一下取件盤：在桌面可見範圍中央附近的空格開一個新組，**一律不併入**（PROJECT_PLAN D17）。
+   點擊＝拿出一顆、拖曳靠近＝拼上去；不要改回舊版的「附近有組就吸過去」 */
 function placeAtCenter(ionId){
-  const x = (deskEl.scrollLeft + deskEl.clientWidth / 2) / UL;
-  const y = (deskEl.scrollTop + deskEl.clientHeight / 2) / UL;
-  commit(dropIon(state.groups, ionId, x, y, nearestGroup(state.groups, x, y, null)));
+  const p = freeSpot(state.groups, ionId,
+    (deskEl.scrollLeft + deskEl.clientWidth / 2) / UL,
+    (deskEl.scrollTop + deskEl.clientHeight / 2) / UL);
+  commit(dropIon(state.groups, ionId, p.x, p.y, null));
 }
 
 /* 拖曳。三種：new＝從取件盤拿新的、ion＝從桌面拆一顆出來、group＝整組移動。
