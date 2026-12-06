@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#1E2836">
 <title>化合物拼圖｜國中理化模擬</title>
 <!-- Font Awesome 6：唯一允許的外部資源（DEV_SPEC 鐵律 10） -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha384-PPIZEGYM1v8zp5Py7UjFb79S58UeqCL9pYVnVPURKEqvioPROaVAJKKLzvH2rDnI" crossorigin="anonymous" referrerpolicy="no-referrer">
 <style>
 /* ═══ 1. CSS 變數（對照 ../_shared/design/DESIGN_SPEC.md 第 2 節） ═══ */
 :root{
@@ -33,7 +33,18 @@
   --c-text:#1C2433;
   --c-text-2:#445062;
   --c-text-3:#67717F;      /* 輔助文字，文字門檻 4.5：白卡 4.95 */
-  --c-ok:#2F9E63;          /* 畫布圖形的綠（DESIGN_SPEC 第 3 節）：配平的組外框 */
+  /* 2026-10-08 第三輪 B13：--c-ok 改成介面文字用的 #24794C（與其他八支同值，作答框打勾、上傳成功的字都用它）；
+     配平那一組的外框是畫布圖形，另取名 --c-ok-fig 保留原本的 #2F9E63（DESIGN_SPEC 第 3 節圖形綠） */
+  --c-ok:#24794C;
+  --c-ok-fig:#2F9E63;      /* 畫布圖形的綠：配平的組外框 */
+  /* 停用態的圖示與字（DESIGN_SPEC 第 4 節「按鈕」，2026-10-08 第三輪 C11）：逐字搬 _shared/template/index.html:42-44 */
+  --c-disabled:var(--c-bd-ctl);
+  /* 挑戰頁的作答回饋與星星，值同 mole-sim（PROJECT_PLAN §2.1e）；星星黃是規範色票外（§5 R1） */
+  --c-warn:#C62F2F;
+  --ok-soft:#E9F5EE;
+  --warn-soft:#FBECEC;
+  --c-slider-bg:#D3D9E1;
+  --c-star:#F5B400;
 }
 
 /* ═══ 2. base：字體、上下標、觸控（DEV_SPEC 第 3、4、5 節） ═══ */
@@ -103,18 +114,23 @@ main{flex:1;position:relative;display:grid;grid-template-columns:minmax(302px,1f
 .btn.primary{background:var(--c-primary);border-color:var(--c-primary);color:#fff}
 /* 「重設全部」固定在左欄最後一個位置（DESIGN_SPEC 第 1 節「兩種重設」），要一直看得見 */
 .btn-resetall{flex:none}
-.stage{grid-column:2;grid-row:1 / 3;position:relative;border-radius:10px;border:1px solid #C4D3E8;overflow:hidden;min-width:0;min-height:0}
+/* 畫布欄外框走 --c-bd、白底（DESIGN_SPEC 第 1 節，2026-10-08 第三輪 E1，同 _shared/template/index.html:140；原本框寫死 #C4D3E8）。
+   桌面 .desk 本來就是白底點陣，看起來不變；挑戰頁那條 body.chal .stage 的覆寫因此與這裡同值 */
+.stage{grid-column:2;grid-row:1 / 3;position:relative;border-radius:10px;border:1px solid var(--c-bd);background:var(--c-surface);overflow:hidden;min-width:0;min-height:0}
 
 /* gap 6 讓相鄰項目的 44px 命中區只隔 6px，觸控易誤按 */
 .bottomnav{height:56px;flex:none;display:flex;align-items:center;padding:0 18px;background:var(--c-nav);gap:10px}
-/* 版本與作者：導覽列右端（DESIGN_SPEC 第 1 節「版本與作者署名」）。本模擬只有一頁，
-   導覽列只放署名、不放單一分頁鈕——一顆分頁鈕沒有可切換的東西（PROJECT_PLAN D6） */
+/* 頁籤「拼圖／挑戰」（PROJECT_PLAN C16，取代 D6 的「只放署名」）；樣式同 mole-sim */
+.navtab{white-space:nowrap;flex:none;height:38px;padding:0 18px;border-radius:8px;color:var(--c-nav-idle);font-size:calc(13.5px * var(--u));display:flex;align-items:center}
+.navtab[aria-selected="true"]{background:var(--c-primary);color:#fff;font-weight:700}
+/* 版本與作者：導覽列右端（DESIGN_SPEC 第 1 節「版本與作者署名」） */
 .navmeta{margin-left:auto;flex:none;display:flex;flex-direction:column;align-items:flex-end;
          justify-content:center;gap:1px;white-space:nowrap;color:var(--c-nav-idle);
          font-size:calc(10.5px * var(--u));line-height:1.25;letter-spacing:.02em}
 
 /* ═══ 4. 元件（../_shared/design/components-spec.html） ═══ */
-.chip{white-space:nowrap;height:40px;padding:0 14px;border-radius:20px;background:var(--c-surface);border:1px solid var(--c-bd-ctl);color:var(--c-text-2);font-size:calc(13px * var(--u));display:flex;align-items:center}
+/* 兩態字重都是 700（2026-10-08 第三輪 G1，同 _shared/template/index.html:240；原本未選態漏寫） */
+.chip{white-space:nowrap;height:40px;padding:0 14px;border-radius:20px;background:var(--c-surface);border:1px solid var(--c-bd-ctl);color:var(--c-text-2);font-size:calc(13px * var(--u));font-weight:700;display:flex;align-items:center}
 .chip[aria-pressed="true"]{background:var(--c-primary);border-color:var(--c-primary);color:#fff;font-weight:700}
 .mobile-tabs{display:none;flex:none;align-items:center}
 
@@ -129,7 +145,8 @@ label.check input:checked+.box i{visibility:visible}
 .tray{flex-direction:row;padding:12px;gap:10px}
 .tray-cols{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tray-col{display:flex;flex-direction:column;gap:6px;min-width:0}
-.tray-lbl{font-size:calc(12px * var(--u));font-weight:700;color:var(--c-text-3)}
+/* 群組標籤 13px／700／--c-text-2（2026-10-08 第三輪 B25，同 template .sliderbox .head .name；原本 12px／--c-text-3） */
+.tray-lbl{font-size:calc(13px * var(--u));font-weight:700;color:var(--c-text-2)}
 /* 拖曳起點不能讓瀏覽器拿去捲動，否則手指一動就被當成捲動、拿不起來 */
 .btn.tray-item{height:auto;min-height:48px;padding:4px 10px;justify-content:flex-start;gap:8px;color:var(--c-text);touch-action:none;cursor:grab}
 .tray-text{display:flex;flex-direction:column;align-items:flex-start;line-height:1.25;min-width:0}
@@ -148,7 +165,7 @@ label.check input:checked+.box i{visibility:visible}
 .grp{position:absolute;transform:translate(-50%,-50%);padding:8px;border:2px dashed transparent;border-radius:12px}
 .grp.multi{border-color:#C4D3E8}
 /* 綠框是操作回饋，不是答案，所以不受卡 2 的開關控制（PROJECT_PLAN D9）；亮框條件見 isCorrect()（D15） */
-.grp.balanced{border-style:solid;border-color:var(--c-ok);background:rgba(255,255,255,.75)}
+.grp.balanced{border-style:solid;border-color:var(--c-ok-fig);background:rgba(255,255,255,.75)}   /* 圖形綠（B13） */
 .grp.snap{border-style:solid;border-color:var(--c-primary);background:var(--c-primary-soft)}
 /* 整組拖曳時原位那一組藏起來，由跟手的影子（#ghost）代替：原組留在桌面裡，
    拖出桌面就會被 .stage 的 overflow 裁掉，學生看不到「要收走了」的提示 */
@@ -171,6 +188,13 @@ label.check input:checked+.box i{visibility:visible}
 .grp-del{right:0}
 .grp-move{left:0;touch-action:none;cursor:move}
 #ghost{position:fixed;left:0;top:0;z-index:40;pointer-events:none}
+/* 畫布頂端提示卡（2026-10-08 第三輪 C13）：逐字搬 mole-sim/index.html:440-445，用來就地說明「為什麼彈回去」 */
+.notes{position:absolute;left:12px;top:12px;right:12px;z-index:20;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.note{display:flex;align-items:center;gap:8px;min-height:44px;background:var(--c-primary-soft);border:1px solid var(--c-primary-soft-bd);
+  border-radius:10px;padding:5px 5px 5px 12px;font-size:calc(13px * var(--u));color:var(--c-text);pointer-events:auto;transition:opacity .3s}
+.note > i{color:var(--c-primary);flex:none}
+.note > span{flex:1;min-width:0;padding:6px 0;line-height:1.4}
+.note.fade{opacity:0}
 
 /* 彈窗：操作說明、重設全部的確認 */
 .modal{position:fixed;inset:0;background:rgba(28,36,51,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
@@ -179,12 +203,171 @@ label.check input:checked+.box i{visibility:visible}
 .modal h3{font-size:calc(17px * var(--u));margin:0 0 10px}
 .modal p{font-size:calc(13.5px * var(--u));color:var(--c-text-2);margin:0 0 10px}
 .modal .btns{display:flex;justify-content:flex-end;gap:12px;margin-top:16px}
+/* 說明的分區小標與條目（2026-10-08 第三輪 C8）：逐字搬 _shared/template/index.html:326-328 */
+.modal h4{font-size:calc(13.5px * var(--u));font-weight:700;color:var(--c-text);margin:12px 0 4px}
+.modal ul{margin:0 0 4px;padding-left:1.2em;font-size:calc(13.5px * var(--u));color:var(--c-text-2)}
+.modal li{margin:2px 0}
+/* 停用態（2026-10-08 第三輪 C11）：逐字搬 _shared/template/index.html:198、202，按鈕、膠囊同一組三色；
+   原本挑戰頁按鈕停用是 opacity:.45 */
+.round-btn:disabled,.round-btn.primary:disabled,.btn:disabled,.chip:disabled,.chip[aria-pressed="true"]:disabled{background:var(--c-bg);border-color:var(--c-bd);color:var(--c-disabled);cursor:default}
+button:disabled:active{transform:none;filter:none}
 
 /* hover 一律包在 (hover:hover)，iPad 點擊才不會殘留 hover 狀態 */
 @media (hover:hover){
   .icon-btn:hover,.btn.tray-item:hover{border-color:var(--c-primary);color:var(--c-primary)}
-  .chip[aria-pressed="false"]:hover{border-color:var(--c-primary)}
+  .chip[aria-pressed="false"]:not(:disabled):hover{border-color:var(--c-primary)}   /* :not(:disabled)：C11 */
+  .navtab[aria-selected="false"]:hover{color:#fff}
+  .ch button.lv:hover,.ch .key:hover{border-color:var(--c-primary)}
 }
+
+/* ═══ 4b. 「挑戰」頁（PROJECT_PLAN §2.1e、§4.2；選定稿 tmp/mockups/game-a.html，D31，樣式搬自 _game.css）═══
+   不設左欄、整個畫布是遊戲區；畫布內容同 mole-sim 第 5 頁，整層乘 UL（fitChal），裡面寫 1366 基準的固定 px——
+   所以這一段的字級**不乘 --u**，乘了會在大屏重複放大 */
+body.chal main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+body.chal #tray,body.chal #panelSettings,body.chal .desk,body.chal .empty-hint{display:none !important}
+body.chal .stage{grid-column:1;grid-row:1;background:var(--c-surface);border-color:var(--c-bd)}
+.ch{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;flex-direction:column;container:ch / inline-size}
+.ch .btn{font-size:14px}
+.ch label.check{font-size:15px;cursor:pointer}
+.ch label.check.locked{opacity:.55;cursor:default}
+.ch label.check .n{margin-left:auto;color:var(--c-text-3);font-variant-numeric:tabular-nums}
+/* 狀態列：左「← 關卡」、中關卡名、右計時＋「4 / 10」＋10 個小圓點 */
+.ch-bar{height:56px;flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:0 12px;border-bottom:1px solid var(--c-bd)}
+.ch-back{justify-self:start}
+.ch-title{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ch-title span{margin-left:10px}
+/* 2026-10-08 第三輪 B36：挑戰頁與 mole-sim 第 5 頁共有的尺寸改用 mole 的值（本檔計畫 G2 開場 prompt「挑戰頁樣式比照 mole 第 5 頁」）。
+   改到的：狀態列間距 14→10、圓點間距 5→6、選關卡片（間距 20→24、最寬 960→918／300→290、內距 16→18 18 16、
+   圖區高 132→170、名稱 26→28）、完成卡內距與星星。計時、範圍頁、鍵盤、上傳表單是本模擬獨有，不動 */
+.ch-prog{justify-self:end;display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ch-prog .tm{display:flex;align-items:center;gap:6px;color:var(--c-text-2)}
+.ch-prog .tm i{font-size:14px;color:var(--c-text-3)}
+.dots{display:flex;gap:6px}
+.dots i{width:10px;height:10px;border-radius:50%;border:2px solid var(--c-bd-ctl)}
+.dots i.past{background:var(--c-primary);border-color:var(--c-primary)}
+.dots i.cur{border-color:var(--c-primary);box-shadow:0 0 0 3px var(--c-primary-soft-bd)}
+/* 置中用子元素的 margin:auto，不用 justify-content:center——內容高過畫布時後者會把上緣切掉、捲不回去 */
+.ch-play{position:relative;flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:16px;gap:16px}
+.ch-play > :first-child{margin-top:auto}
+.ch-play > :last-child{margin-bottom:auto}
+
+/* 選關：三張卡 */
+.lv-grid{display:flex;gap:24px;justify-content:center;align-items:stretch;width:100%;max-width:918px}
+.lv{position:relative;flex:1 1 0;min-width:200px;max-width:290px;padding:18px 18px 16px;border:1.5px solid var(--c-bd-ctl);border-radius:14px;background:var(--c-surface);
+  display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.lv .art{height:170px;width:100%;display:flex;align-items:center;justify-content:center;margin-bottom:8px;background:var(--c-bg);border-radius:10px}
+.lv .no{font-size:14px;font-weight:700;color:var(--c-text-3)}
+.lv .nm{font-size:28px;font-weight:700;line-height:1.25}
+.lv .sub{font-size:14px;color:var(--c-text-2)}
+.lv .best{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px;min-height:22px;font-size:13px;font-weight:700;color:var(--c-text-2)}
+.lv .best .stars{font-size:11px}
+/* 卡面示意：一格週期表方塊 */
+.tile{min-width:92px;height:96px;padding:0 14px;border:2px solid var(--c-text-2);border-radius:8px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.tile b{font-size:40px}
+.tile span{font-size:15px;color:var(--c-text-2);margin-top:4px}
+
+/* 範圍頁 */
+.rg-card{width:min(420px,100%);display:flex;flex-direction:column;gap:4px}
+.rg-hd{font-size:13px;font-weight:700;color:var(--c-text-3)}
+.rg-sep{height:1px;background:var(--c-bd);margin:4px 0}
+.pool{font-size:13px;color:var(--c-text-3)}
+.pool.warn{color:#8A5A00}
+.rg-card .btn.primary{height:52px;font-size:16px;margin-top:8px}
+
+/* 作答 */
+.play-col{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;width:100%;gap:14px}
+.qa{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;width:100%}
+.qa .big{font-size:52px;font-weight:700;line-height:1.15;text-align:center}
+.inrow{position:relative;display:flex;align-items:center}
+/* 作答框：輸入內容用 <sub>/<sup> 顯示；狀態色同 mole-sim 的 .num */
+.fx{min-width:240px;height:76px;padding:0 20px;border:2px solid var(--c-primary);border-radius:12px;background:#fff;box-shadow:0 0 0 3px rgba(42,111,219,.15);
+  display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700;line-height:1;white-space:nowrap;transition:border-color .15s,background .15s}
+.fx.ok{border-color:var(--c-ok);background:var(--ok-soft);box-shadow:none}
+.fx.bad{border-color:var(--c-warn);background:var(--warn-soft);box-shadow:none}
+.fx.shown{border-color:var(--c-primary);background:var(--c-primary-soft);box-shadow:none}
+.fx .caret{display:inline-block;width:3px;height:44px;margin-left:2px;background:var(--c-primary);animation:blink 1s steps(1) infinite}
+.fx.ok .caret,.fx.shown .caret{display:none}
+@keyframes blink{50%{opacity:0}}
+.fx .ph{font-size:18px;font-weight:400;color:var(--c-text-3)}
+.mark{position:absolute;left:calc(100% + 12px);top:50%;width:44px;height:44px;margin-top:-22px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;pointer-events:none;opacity:0;transform:scale(.4);transition:opacity .15s,transform .2s cubic-bezier(.3,1.6,.5,1)}
+.mark.on{opacity:1;transform:scale(1)}
+.mark.ok{background:var(--c-ok)}
+.mark.bad{background:var(--c-warn)}
+.shake{animation:shake .3s}
+@keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+/* 作答框置中，檢查列也置中，按鈕才會對在作答框正下方 */
+.ctl{width:min(560px,100%);display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px}
+.ctl .msg{font-size:15px;font-weight:700;color:var(--c-warn)}
+.ctl .msg:empty{display:none}
+.ctl .msg.info{color:var(--c-primary)}
+.ctl .btn{height:52px;padding:0 26px;font-size:16px}
+/* 按鈕停用改用上面的停用三色（C11），原本這裡的 opacity:.45 移除 */
+
+/* 鍵盤：按鍵是次要按鈕的變體（白底、控制邊框），不用舊版 CPK 配色（D26）。
+   下標數字、電荷、括號是「修飾」鍵，用畫布底色區分；大小寫、⌫ 是功能鍵 */
+.kb{flex:none;width:100%;max-width:820px;display:flex;flex-direction:column;gap:8px;padding-bottom:4px}
+.kr{display:flex;gap:6px;align-items:stretch}
+.kr .cap{flex:none;width:40px;display:flex;align-items:center;justify-content:flex-end;padding-right:4px;font-size:12px;font-weight:700;color:var(--c-text-3);white-space:nowrap}
+.kr .gap{flex:none;width:12px}
+.key{flex:1 1 0;min-width:0;height:52px;border-radius:8px;border:1px solid var(--c-bd-ctl);background:var(--c-surface);
+  font-size:21px;font-weight:700;color:var(--c-text);display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.key.mod{background:var(--c-bg)}
+.key.fn{flex:1.5 1 0;color:var(--c-text-2);font-size:17px}
+.kb.off{opacity:.45;pointer-events:none}
+
+/* 完成卡 */
+.done{display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 36px;border:1.5px solid var(--c-bd-ctl);border-radius:14px;background:#fff;width:min(460px,100%)}
+.done h2{margin:0;font-size:22px}
+/* 半顆＝空星上疊左半顆 */
+.stars{display:flex;align-items:center;gap:2px;line-height:1;color:var(--c-star)}
+.stars .off{color:var(--c-slider-bg)}
+.stars .hs{position:relative;display:inline-flex}
+.stars .hs .fa-star-half{position:absolute;left:0;top:0;color:var(--c-star)}
+.done .stars{font-size:34px;gap:6px}
+.done .sc{display:flex;gap:24px;font-size:16px;font-weight:700;color:var(--c-text-2);font-variant-numeric:tabular-nums}
+.done .sc span{display:flex;align-items:center;gap:6px}
+.done .sc i{color:var(--c-text-3);font-size:14px}
+.done .wrong{align-self:stretch;font-size:14px;color:var(--c-text-2);background:var(--c-bg);border-radius:10px;padding:10px 12px}
+.done .wrong .hd{font-size:12px;font-weight:700;color:var(--c-text-3);margin-bottom:4px}
+.done .wrong .it{display:inline-flex;gap:6px;margin:2px 12px 2px 0;white-space:nowrap}
+.done .wrong .it b{color:var(--c-text)}
+.done .btns{display:flex;flex-direction:column;gap:10px;align-self:stretch;margin-top:4px}
+.done .btn{height:52px;font-size:16px}
+.done .row2{display:flex;gap:10px}
+.done .row2 .btn{flex:1}
+/* 上傳表單：完成卡內展開；班級座號姓名用系統鍵盤（不是作答），所以要解除 .app 的禁止選取，iPad 才點得進去 */
+.up{align-self:stretch;display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--c-bd);padding-top:12px}
+/* minmax(0,…)：input 有固有寬度（size=20），用 1fr 會把格線撐出完成卡 */
+.up .fs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:10px}
+.up label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--c-text-2)}
+.up input{height:48px;border:2px solid var(--c-bd-ctl);border-radius:10px;padding:0 12px;font:inherit;font-size:18px;color:var(--c-text);background:#fff;outline:none;min-width:0;user-select:text;-webkit-user-select:text}
+.up input:focus{border-color:var(--c-primary);box-shadow:0 0 0 3px rgba(42,111,219,.15)}
+.up .note{font-size:12px;color:var(--c-text-3)}
+.done .up-open{align-self:stretch}
+.up-res{align-self:stretch;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}
+.up-res.ok{color:var(--c-ok)}
+.up-res.bad{color:var(--c-warn)}
+
+/* 窄畫布（手機寬；iPad 直向畫布約 780，不會進來） */
+@container ch (max-width:679px){
+  .lv-grid{flex-direction:column;gap:12px;max-width:520px}
+  .lv{max-width:none;min-width:0;flex:none;flex-direction:row;text-align:left;padding:12px;gap:12px}
+  .lv .art{width:120px;height:96px;margin:0;flex:none}   /* 120 同 mole 第 5 頁（B36） */
+  .lv .tile{transform:scale(.8)}
+  .lv .txt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+  .lv .nm{font-size:20px}
+  .lv .best{justify-content:flex-start}
+  .ch-bar{grid-template-columns:auto 1fr auto;gap:8px;padding:0 8px}
+  .ch-title{font-size:15px}
+  .ch-prog .dots{display:none}
+  .qa .big{font-size:40px}
+  .key{font-size:18px}
+  .kr .cap{display:none}
+  .up .fs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .up .fs label:last-child{grid-column:1 / 3}
+}
+@container ch (min-width:680px){ .lv .txt{display:contents} }
 
 /* ═══ 5. 響應式：<900px（涵蓋所有 iPad 直向 768/820/834） ═══
    取件盤不跟著左欄摺：它是主要操作路徑，收進面板會讓「拿一顆離子」變成「開面板→拖→面板擋著桌面」。
@@ -258,26 +441,55 @@ label.check input:checked+.box i{visibility:visible}
     <div class="stage" id="stageWrap">
       <div class="desk" id="desk"><div class="desk-size" id="deskSize"></div></div>
       <div class="empty-hint" id="emptyHint">把離子拖到這裡</div>
+      <!-- 提示卡（C13）：放到不能放的地方時說明原因，內容由 warn() 產生 -->
+      <div class="notes" id="notes"></div>
+      <!-- 挑戰頁：內容由 renderChal() 依 state.chal 產生 -->
+      <div class="ch" id="chal" hidden></div>
     </div>
   </main>
 
   <nav class="bottomnav" id="nav">
+    <button class="navtab" data-page="puzzle" aria-selected="true">拼圖</button>
+    <button class="navtab" data-page="chal" aria-selected="false">挑戰</button>
     <span class="navmeta" id="navMeta"></span>
   </nav>
-</div>
 
+<!-- 拖曳影子與兩個彈窗都放在 #app 裡面（#app 收在確認彈窗之後）：全螢幕的對象是 #app，放在外面全螢幕時看不到——
+     拖曳時手指下面什麼都沒有、按說明或重設全部像沒反應（2026-10-08 第三輪，同 _shared/template/index.html；DEV_SPEC 全螢幕那條） -->
 <!-- 拖曳中跟著手指走的那一片（新離子、拆出來的離子）。整組移動時直接移動那一組，不用它 -->
 <div id="ghost" hidden></div>
 
 <div class="modal" id="helpModal">
   <div class="box">
-    <!-- 說明彈窗只寫三件事：畫面分區、重要按鈕、本模擬特有的互動（DESIGN_SPEC 第 4 節「說明彈窗」）。
-         命名規則、化學式寫法一律不寫——那是老師口頭講的。 -->
+    <!-- 說明彈窗只講操作（DESIGN_SPEC 第 4 節「說明彈窗」）。命名規則、化學式寫法一律不寫——那是老師口頭講的。
+         2026-10-08 第三輪 C8 改結構（母倉 PROJECT_PLAN §9.10）：每個分頁一份（data-page 對應 state.page）、按位置分區；
+         標「共同」的字句跨模擬一字不改。本模擬沒有抽屜；卡 1 是取件盤、不是「調整實驗條件」，所以那一行換成取件盤 -->
     <h3>操作說明</h3>
-    <p>從<b>取件盤</b>把離子拖到桌面，或點一下放到桌面中央；拖近另一組就會拼在一起。</p>
-    <p>拖動一顆離子就能把它拆出來，拖回取件盤就收走。
-       <i class="fa-solid fa-up-down-left-right"></i> 移動整組，<i class="fa-solid fa-xmark"></i> 刪除整組。</p>
-    <p>「顯示…」只改畫面；<b>重設全部</b> 把桌面清空、開關調回一開始。</p>
+    <div class="help-page" data-page="puzzle">
+      <h4>左欄設定</h4>
+      <ul>
+        <li>取件盤：把離子拖到桌面，或點一下放到桌面中央。</li>
+        <li>下面的卡：勾「顯示…」只改畫面，不改結果。</li><!-- 共同 -->
+        <li>重設全部：每個分頁都回到一開始的設定。</li><!-- 共同 -->
+      </ul>
+      <h4>主畫布</h4>
+      <ul>
+        <li>拖近另一組：兩組會拼在一起。</li>
+        <li>拖動一顆離子：把它拆出來，拖回取件盤就收走。</li>
+        <li><i class="fa-solid fa-up-down-left-right"></i>：移動整組。</li>
+        <li><i class="fa-solid fa-xmark"></i>：刪除整組。</li>
+      </ul>
+    </div>
+    <div class="help-page" data-page="chal" hidden>
+      <h4>主畫布</h4>
+      <ul>
+        <li>關卡卡片：點一張開始。</li>
+        <li>範圍：勾要練習的部分，一回合 10 題。</li>
+        <li>下方按鍵：看中文打出答案。</li>
+        <li>檢查：第一次就答對得 1 顆星，第二次答對得半顆。</li>
+        <li><i class="fa-solid fa-arrow-left"></i> 關卡：回到選關卡。</li>
+      </ul>
+    </div>
     <div class="btns"><button class="btn primary" data-close>關閉</button></div>
   </div>
 </div>
@@ -292,6 +504,7 @@ label.check input:checked+.box i{visibility:visible}
     </div>
   </div>
 </div>
+</div><!-- /#app -->
 
 <script>
 'use strict';
@@ -353,7 +566,9 @@ const POS_MIN = 50;        // 組中心座標下限，避免拼圖被推出桌�
 const EDGE_GAP = 30;       // 組的外框（padding＋邊框）與上緣圖示鈕伸出去的量，夾邊、拆組排開時一併留出來
 const DESK_MARGIN = 300;   // 捲動範圍＝最遠那一組的外緣再多這麼多，才能繼續往右下擺（O9）
 // 螢幕 px：移動少於它算「點一下」（C6）。手指點擊天生會抖，5px 在 iPad 上常被誤判成拖曳
-const DRAG_THRESHOLD = { mouse:5, touch:10 };
+// 拖曳起動門檻：滑鼠 5、觸控 10、教室大屏觸控 14（DESIGN_SPEC 第 4 節「拖曳通則」，2026-10-08 第三輪 C12；
+// 原本沒有大屏那一檔，mole-sim 有）
+const DRAG_THRESHOLD = { mouse:5, touch:10, bigTouch:14 };
 
 /* ═══ 2. state：單一物件，「重設全部」時整個換新 ═══
    組＝{ id, x, y, cations:[離子 id…], anions:[離子 id…] }。只存 id 不存離子物件，
@@ -365,6 +580,8 @@ function initState(){
     nextId:1,
     showFormula:false,   // 答案型圖層預設關（PROJECT_PLAN D3）
     showName:false,
+    page:'puzzle',       // 'puzzle'｜'chal'
+    chal:initChal(),     // 挑戰頁；「重設全部」會一併清掉最佳成績（同 mole-sim C95）
   };
 }
 let state = initState();
@@ -853,7 +1070,8 @@ appEl.addEventListener('pointermove', e => {
   // 滑鼠移動時按鍵已經沒按著＝放開事件在別處遺失了，當成中斷處理
   if (drag.pointerType === 'mouse' && e.buttons === 0){ cancelDrag(); return; }
   if (!drag.moved){
-    const th = drag.pointerType === 'mouse' ? DRAG_THRESHOLD.mouse : DRAG_THRESHOLD.touch;
+    const th = drag.pointerType === 'mouse' ? DRAG_THRESHOLD.mouse
+             : physPx() >= 3000 ? DRAG_THRESHOLD.bigTouch : DRAG_THRESHOLD.touch;   // 3000＝uiScale() 的大屏門檻
     if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < th) return;
     liftDrag();
   }
@@ -868,7 +1086,9 @@ appEl.addEventListener('pointermove', e => {
 function finishDrag(){
   const d = drag;
   drag = null;
+  clearTimeout(d.bounceT);
   ghostEl.hidden = true;
+  ghostEl.style.transition = '';   // 彈回動畫（bounceBack）留下的過渡要清掉，否則下一次拖曳影子會慢半拍跟手
   ghostEl.classList.remove('returning');
   ghostEl.replaceChildren();
   try { if (appEl.hasPointerCapture(d.pointerId)) appEl.releasePointerCapture(d.pointerId); } catch (err) { /* 已失效的 pointer，沒有 capture 可放 */ }
@@ -881,10 +1101,25 @@ function cancelDrag(){
   if (d.moved) state.groups = d.snapshot;
   renderDesk();
 }
+/* 放開位置不合法（頂欄、導覽列、視窗外）：影子滑回原位，再把桌面還原成按下前的樣子，並就地說明原因
+   （DESIGN_SPEC 第 4 節「拖曳通則」，2026-10-08 第三輪 C13，照 mole-sim 的彈回＋警示：flyGhost()、warn()）。
+   原本是瞬間還原、什麼都不說。動畫期間 drag 仍在（bouncing），其他會改桌面的操作照舊被擋 */
+function bounceBack(d){
+  d.bouncing = true;
+  const [x, y] = d.kind === 'group' ? [d.sx - d.off.x * UL, d.sy - d.off.y * UL] : [d.sx - d.gx, d.sy - d.gy];
+  ghostEl.style.transition = 'transform .2s ease-in';
+  ghostEl.style.transform = `translate(${x}px, ${y}px)`;
+  d.bounceT = setTimeout(() => {
+    if (drag !== d) return;   // 動畫中被新的拖曳中斷：cancelDrag 已經還原過了
+    cancelDrag();
+    warn('放到桌面上才會留下來');
+  }, 200);
+}
 function endDrag(e){
-  if (!drag || e.pointerId !== drag.pointerId) return;
+  if (!drag || drag.bouncing || e.pointerId !== drag.pointerId) return;
   if (drag.moved) moveDrag(e.clientX, e.clientY);
   if (!drag) return;   // moveDrag 防呆時已經取消
+  if (drag.moved && drag.zone === 'out'){ bounceBack(drag); return; }
   const d = finishDrag();
 
   if (!d.moved){
@@ -896,11 +1131,6 @@ function endDrag(e){
   if (d.kind === 'new' && d.zone === 'tray' && !d.leftTray){
     const el = document.elementFromPoint(e.clientX, e.clientY);
     if (el && el.closest('.tray-item') === d.origin){ placeAtCenter(d.ionId); return; }
-  }
-  if (d.zone === 'out'){
-    state.groups = d.snapshot;
-    renderDesk();
-    return;
   }
   let groups = state.groups;
   if (d.zone === 'tray'){
@@ -918,8 +1148,29 @@ function endDrag(e){
 appEl.addEventListener('pointerup', endDrag);
 // 系統中斷（iPad 手勢、瀏覽器接手捲動）、capture 被收走、切換視窗或分頁：都當中斷。
 // 漏接任何一種，drag 就停在非 null，之後的拖曳全部被 beginDrag 擋掉
+// 彈回動畫中（bouncing）放開手指本來就會收到 lostpointercapture，那不是中斷，交給 bounceBack() 收尾
 for (const ev of ['pointercancel', 'lostpointercapture'])
-  appEl.addEventListener(ev, e => { if (drag && e.pointerId === drag.pointerId) cancelDrag(); });
+  appEl.addEventListener(ev, e => { if (drag && !drag.bouncing && e.pointerId === drag.pointerId) cancelDrag(); });
+
+/* 畫布上緣的提示卡（C13）：照 mole-sim showNote()／hideNote() 的 warn 那一種，2 秒後淡出（WARN_MS 同 mole） */
+const WARN_MS = 2000;
+const notesEl = document.getElementById('notes');
+let warnNote = null;
+function warn(msg){
+  if (warnNote){ clearTimeout(warnNote.timer); warnNote.el.remove(); }
+  const el = document.createElement('div');
+  el.className = 'note';
+  el.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i><span></span>';
+  el.querySelector('span').textContent = msg;
+  notesEl.append(el);
+  const note = { el, timer:0 };
+  note.timer = setTimeout(() => {
+    el.classList.add('fade');
+    setTimeout(() => el.remove(), 300);
+    if (warnNote === note) warnNote = null;
+  }, WARN_MS);
+  warnNote = note;
+}
 window.addEventListener('blur', cancelDrag);
 document.addEventListener('visibilitychange', () => { if (document.hidden) cancelDrag(); });
 
@@ -963,7 +1214,12 @@ document.getElementById('btnConfirmReset').addEventListener('click', () => {
 
 function openModal(id){ document.getElementById(id).classList.add('open'); }
 function closeModals(){ for (const m of document.querySelectorAll('.modal.open')) m.classList.remove('open'); }
-document.getElementById('btnHelp').addEventListener('click', () => openModal('helpModal'));
+// 說明彈窗：每個分頁一份，打開時只顯示目前這一頁的（2026-10-08 第三輪 C8，同 _shared/template/index.html:1180-1183；
+// 本模擬的分頁是 state.page＝'puzzle'｜'chal'）
+document.getElementById('btnHelp').addEventListener('click', () => {
+  for (const p of document.querySelectorAll('#helpModal .help-page')) p.hidden = p.dataset.page !== state.page;
+  openModal('helpModal');
+});
 for (const m of document.querySelectorAll('.modal')){
   m.addEventListener('click', e => {
     if (e.target === m || e.target.closest('[data-close]')) closeModals();
@@ -976,6 +1232,457 @@ document.getElementById('tabSettings').addEventListener('click', e => {
   const on = document.body.classList.toggle('show-settings');
   e.currentTarget.setAttribute('aria-pressed', String(on));
 });
+// 跨過 900px 斷點就收起（2026-10-08 第三輪 C10，同 _shared/template/index.html:1122-1129 的 closeSheets）：
+// 從窄版拉寬時，開著的面板不該殘留。切頁時的收法在 syncPage()，相同
+matchMedia('(max-width:899px)').addEventListener('change', () => {
+  document.body.classList.remove('show-settings');
+  document.getElementById('tabSettings').setAttribute('aria-pressed', 'false');
+});
+
+/* ═══ 6. 挑戰頁（PROJECT_PLAN §2.1e、§4.2；版面照 tmp/mockups/game-a.html）═══
+   題庫 132 筆搬自使用者舊版兩份試算表（D20、D21、D25 內容不改），第 1 關分組 D28、第 2 關分類 C13。
+   答案一律存純文字：數字＝下標、^ 後面是電荷（SO4^2-），畫面由 chalFormula() 轉成 <sub>/<sup>——
+   **不得改存 Unicode 上下標**（DEV_SPEC 鐵律 3）。每筆＝[中文名稱, 答案, 範圍 id] */
+const BANK = {
+ 1:[
+  ['氫','H','p13'],['氦','He','p13'],['鋰','Li','p13'],['硼','B','p13'],['碳','C','p13'],['氮','N','p13'],
+  ['氧','O','p13'],['氟','F','p13'],['氖','Ne','p13'],['鈉','Na','p13'],['鎂','Mg','p13'],['鋁','Al','p13'],
+  ['矽','Si','p13'],['磷','P','p13'],['硫','S','p13'],['氯','Cl','p13'],['氬','Ar','p13'],['鉀','K','p4'],
+  ['鈣','Ca','p4'],['鈦','Ti','p4'],['鉻','Cr','p4'],['錳','Mn','p4'],['鐵','Fe','p4'],['鈷','Co','p4'],
+  ['鎳','Ni','p4'],['銅','Cu','p4'],['鋅','Zn','p4'],['砷','As','p4'],['溴','Br','p4'],['銀','Ag','p5'],
+  ['鎘','Cd','p5'],['錫','Sn','p5'],['碘','I','p5'],['鋇','Ba','p5'],['鎢','W','p5'],['鉑','Pt','p5'],
+  ['金','Au','p5'],['汞','Hg','p5'],['鉛','Pb','p5'],['鈾','U','p5']],
+ 2:[
+  ['氫離子','H^+','cat'],['鋰離子','Li^+','adv'],['鈉離子','Na^+','cat'],['鉀離子','K^+','cat'],['銀離子','Ag^+','cat'],['銨根離子','NH4^+','cat'],
+  ['鎂離子','Mg^2+','cat'],['鈣離子','Ca^2+','cat'],['鋇離子','Ba^2+','cat'],['鋅離子','Zn^2+','cat'],['銅離子','Cu^2+','cat'],['鉛離子','Pb^2+','adv'],
+  ['汞離子','Hg^2+','adv'],['鋁離子','Al^3+','cat'],['鐵離子','Fe^3+','cat'],['氟離子','F^-','adv'],['氯離子','Cl^-','an'],['溴離子','Br^-','adv'],
+  ['碘離子','I^-','an'],['氫氧根離子','OH^-','an'],['硝酸根離子','NO3^-','an'],['碳酸氫根離子','HCO3^-','an'],['醋酸根離子','CH3COO^-','an'],['氧離子','O^2-','an'],
+  ['硫離子','S^2-','an'],['硫酸根離子','SO4^2-','an'],['碳酸根離子','CO3^2-','an'],['亞硫酸根離子','SO3^2-','adv'],['硫代硫酸根離子','S2O3^2-','adv'],['鉻酸根離子','CrO4^2-','adv'],
+  ['二鉻酸根離子','Cr2O7^2-','adv'],['氮離子','N^3-','adv'],['磷離子','P^3-','adv'],['磷酸根離子','PO4^3-','adv']],
+ 3:[
+  ['氫氣','H2','g'],['氧氣','O2','g'],['臭氧','O3','g'],['氮氣','N2','g'],['氯氣','Cl2','g'],['氦氣','He','g'],
+  ['氖氣','Ne','g'],['氬氣','Ar','g'],['水','H2O','nmo'],['雙氧水(過氧化氫)','H2O2','nmo'],['一氧化碳','CO','nmo'],['二氧化碳','CO2','nmo'],
+  ['二氧化硫','SO2','nmo'],['一氧化氮','NO','nmo'],['二氧化氮','NO2','nmo'],['四氧化二氮','N2O4','nmo'],['氧化鈉','Na2O','mo'],['氧化鉀','K2O','mo'],
+  ['氧化鈣','CaO','mo'],['氧化鎂','MgO','mo'],['氧化鋅','ZnO','mo'],['氧化鐵','Fe2O3','mo'],['四氧化三鐵','Fe3O4','mo'],['二氧化錳','MnO2','mo'],
+  ['二氧化鈦','TiO2','mo'],['氧化銅','CuO','mo'],['氯化氫（鹽酸）','HCl','acid'],   // 全形括號、主名在前，同拼圖頁（2026-10-08 第三輪 B11）['硫酸','H2SO4','acid'],['亞硫酸','H2SO3','acid'],['硝酸','HNO3','acid'],
+  ['碳酸','H2CO3','acid'],['醋酸(乙酸)','CH3COOH','acid'],['氫氧化鈉','NaOH','base'],['氫氧化鉀','KOH','base'],['氫氧化鎂','Mg(OH)2','base'],['氫氧化鈣','Ca(OH)2','base'],
+  ['氫氧化鋇','Ba(OH)2','base'],['氫氧化鋁','Al(OH)3','base'],['氨氣','NH3','base'],['氨水','NH4OH','base'],['氯化鈉','NaCl','salt'],['氯化鉀','KCl','salt'],
+  ['氯化鎂','MgCl2','salt'],['氯化鈣','CaCl2','salt'],['氯化銨','NH4Cl','salt'],['碘化鉀','KI','salt'],['硝酸鉀','KNO3','salt'],['硫酸鈉','Na2SO4','salt'],
+  ['硫酸鈣','CaSO4','salt'],['硫酸銅','CuSO4','salt'],['硫酸鉛','PbSO4','salt'],['硫酸鋇','BaSO4','salt'],['碳酸鈉','Na2CO3','salt'],['碳酸氫鈉','NaHCO3','salt'],
+  ['碳酸鉀','K2CO3','salt'],['碳酸鈣','CaCO3','salt'],['葡萄糖','C6H12O6','org'],['蔗糖','C12H22O11','org']],
+};
+/* 範圍：第 2 關的 adv 是全集（C14）——勾了它，兩個基礎框自動打勾並鎖住 */
+const LEVELS = {
+  1:{ name:'元素符號', sub:'看中文名稱，打出元素符號', art:['Na', '鈉'],
+      ranges:[['p13', '第 1–3 週期'], ['p4', '第 4 週期'], ['p5', '第 5 週期以後']] },
+  2:{ name:'離子', sub:'看中文名稱，打出離子與電荷', art:['SO4^2-', '硫酸根離子'],
+      ranges:[['cat', '陽離子（基礎）'], ['an', '陰離子（基礎）'], ['adv', '進階（34 個全考）']] },
+  3:{ name:'化學式', sub:'看中文名稱，打出化學式', art:['Ca(OH)2', '氫氧化鈣'],
+      ranges:[['g', '元素氣體'], ['nmo', '非金屬氧化物'], ['mo', '金屬氧化物'], ['acid', '酸'], ['base', '鹼'], ['salt', '鹽類'], ['org', '有機化合物']] },
+};
+const ROUND = 10;   // 每回合題數（D22）
+/* 成績上傳的 GAS Web App 網址（gas/Code.gs 部署後貼上，D41）。留空＝完成卡不出現「上傳給老師」 */
+const UPLOAD_URL = 'https://script.google.com/macros/s/AKfycby8i-vfE-Oy9qAw0OwgVNYNyejpiQWXiT2xlJRMZIaNvQ08fut3hi_0gE-rMcixQW-IvA/exec';
+// GAS 回應實測 3–52 秒不等（2026-10-07），短了會誤判逾時（D42、D43）
+const UPLOAD_TIMEOUT_MS = 90000;
+// 預設範圍：第 1、3 關全勾，第 2 關只勾兩個基礎。寫字面值不讀 LEVELS——initState() 執行時 LEVELS 還沒宣告
+function initChal(){
+  return { scene:'select', lv:1, best:{}, run:null,
+    sel:{ 1:['p13', 'p4', 'p5'], 2:['cat', 'an'], 3:['g', 'nmo', 'mo', 'acid', 'base', 'salt', 'org'] } };
+}
+
+/* ── 純函式：抽題、計分、答案字串（不碰 DOM） ── */
+function poolOf(lv, sel){
+  if (lv === 2 && sel.includes('adv')) return BANK[2];
+  return BANK[lv].filter(r => sel.includes(r[2]));
+}
+function shuffled(a, rand){
+  const b = a.slice();
+  for (let i = b.length - 1; i > 0; i--){ const j = Math.floor(rand() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+  return b;
+}
+/* 抽 n 題。範圍不足 n 題就整份洗牌後接著出下一輪（D22），接縫處同一題不連著出 */
+function drawRound(pool, n, rand = Math.random){
+  const out = [];
+  while (out.length < n){
+    const s = shuffled(pool, rand);
+    if (out.length && s.length > 1 && s[0] === out[out.length - 1]) [s[0], s[1]] = [s[1], s[0]];
+    out.push(...s);
+  }
+  return out.slice(0, n);
+}
+// 每題 1 顆星：第 1 次就答對 1、第 2 次答對 0.5、第二次答錯（自動顯示答案，D37）0（D27）
+const ptsOf = c => c.shown ? 0 : c.tries === 0 ? 1 : c.tries === 1 ? .5 : 0;
+const answerOf = c => c.body.join('') + (c.q ? '^' + c.q : '');
+/* 實體鍵盤最後一次回報的 Caps Lock（null＝還沒碰過實體鍵盤）。畫面上的大寫／小寫鍵跟著它（D38）；
+   沒碰過實體鍵盤時每題回到預設大寫（D35） */
+let kbCaps = null;
+function newCur(){ return { body:[], q:'', lower:kbCaps === null ? false : !kbCaps, tries:0, shown:false, done:false }; }
+
+/* ── 鍵盤（D19、D31–D35）──
+   第 1、2 關字母照電腦鍵盤排、預設大寫，「大寫／小寫」鍵是切換鍵、鍵面顯示目前狀態；
+   沒碰過實體鍵盤時每題回到大寫，碰過就跟著 Caps Lock（D38）。
+   第 2 關電荷列在數字列上方，順序 −3→+3，再按別顆是替換、⌫ 先刪電荷（C18）。
+   第 3 關照舊版的元素鍵（含題庫沒用到的 Ag 當干擾，C19）。數字鍵一律是下標 */
+const KB_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+const KB_CHARGES = ['3-', '2-', '-', '+', '2+', '3+'];
+const KB_L3 = [['H', 'C', 'N', 'O', 'S', 'Cl', 'I'], ['He', 'Ne', 'Ar'],
+               ['Na', 'K', 'Mg', 'Ca', 'Ba', 'Al', 'Ti', 'Mn', 'Fe', 'Cu', 'Zn', 'Ag', 'Pb']];
+/* 第 3 關元素鍵配色（D40、D42）：[底色, 字色, 邊框]。H、C、N、O、S、Cl 逐字取自 mole-sim/index.html:920-928 的 ATOM_STYLE；
+   I 是 mole-sim 沒有的，取常見的紫色、壓到同一彩度（C24）。其餘元素維持白底 */
+const KEY_COLOR = {
+  H:['#ECEFF3', '#1C2433', '#9DAABB'], C:['#3F4A5C', '#FFFFFF', '#3F4A5C'], N:['#3F55C6', '#FFFFFF', '#3F55C6'],
+  O:['#E2654A', '#FFFFFF', '#E2654A'], S:['#E5C02A', '#1C2433', '#E5C02A'],
+  Cl:['#2F8F45', '#FFFFFF', '#2F8F45'], I:['#7B3FA0', '#FFFFFF', '#7B3FA0'],
+};
+// 電荷鍵用拼圖片的陰陽離子色（D40、PIECE_COLOR）
+const chargeColor = q => { const c = q.endsWith('+') ? PIECE_COLOR.pos : PIECE_COLOR.neg; return [c.fill, '#FFFFFF', c.stroke]; };
+const keyStyle = c => c ? ` style="background:${c[0]};color:${c[1]};border-color:${c[2]}"` : '';
+
+/* ── 繪製：只拼程式內的常數與學生按鍵產生的字，沒有自由輸入，所以用字串組 HTML ── */
+const chEl = document.getElementById('chal');
+const stageWrapEl = document.getElementById('stageWrap');
+const chargeText2 = q => q.replace('-', '−');
+function chalFormula(s){
+  const [body, q] = s.split('^');
+  return body.replace(/\d+/g, '<sub>$&</sub>') + (q ? `<sup>${chargeText2(q)}</sup>` : '');
+}
+const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+function starsHTML(n){
+  let h = '<span class="stars">';
+  for (let i = 0; i < ROUND; i++){
+    if (n >= i + 1) h += '<i class="fa-solid fa-star"></i>';
+    else if (n >= i + .5) h += '<span class="hs"><i class="fa-solid fa-star off"></i><i class="fa-solid fa-star-half"></i></span>';
+    else h += '<i class="fa-solid fa-star off"></i>';
+  }
+  return h + '</span>';
+}
+const elapsed = run => Math.floor(((run.tEnd ?? Date.now()) - run.t0) / 1000);
+
+function barHTML(lv, withProg){
+  const L = LEVELS[lv], run = state.chal.run;
+  let prog = '';
+  if (withProg){
+    let dots = '';
+    for (let i = 0; i < ROUND; i++) dots += `<i class="${i < run.i ? 'past' : i === run.i ? 'cur' : ''}"></i>`;
+    prog = `<span class="tm"><i class="fa-solid fa-stopwatch"></i><span id="chTm">${mmss(elapsed(run))}</span></span>` +
+      `<span>${run.i + 1} / ${ROUND}</span><span class="dots">${dots}</span>`;
+  }
+  return `<div class="ch-bar"><button class="btn ch-back" data-act="back"><i class="fa-solid fa-arrow-left"></i>關卡</button>
+    <div class="ch-title">關卡 ${lv}<span>${L.name}</span></div><div class="ch-prog">${prog}</div></div>`;
+}
+function selectHTML(){
+  const c = state.chal;
+  return `<div class="ch-play"><div class="lv-grid">${[1, 2, 3].map(lv => {
+    const L = LEVELS[lv], b = c.best[lv];
+    return `<button class="lv" data-act="pick" data-lv="${lv}"><div class="art"><div class="tile"><b>${chalFormula(L.art[0])}</b><span>${L.art[1]}</span></div></div>
+      <div class="txt"><div class="no">關卡 ${lv}</div><div class="nm">${L.name}</div><div class="sub">${L.sub}</div>
+      <div class="best">${b == null ? '' : `${starsHTML(b)}<span>${b} / ${ROUND}</span>`}</div></div></button>`;
+  }).join('')}</div></div>`;
+}
+function rangeHTML(lv){
+  const sel = state.chal.sel[lv], adv = lv === 2 && sel.includes('adv');
+  const rows = LEVELS[lv].ranges.map(([id, name]) => {
+    const all = lv === 2 && id === 'adv', lock = adv && !all, on = sel.includes(id) || lock;
+    const n = all ? BANK[2].length : BANK[lv].filter(r => r[2] === id).length;
+    return (all ? '<div class="rg-sep"></div>' : '') +
+      `<label class="check${lock ? ' locked' : ''}"><input type="checkbox" data-rg="${id}"${on ? ' checked' : ''}${lock ? ' disabled' : ''}>` +
+      `<span class="box"><i class="fa-solid fa-check"></i></span>${name}<span class="n">${n} 題</span></label>`;
+  }).join('');
+  const p = poolOf(lv, sel).length;
+  const pool = p === 0 ? '<div class="pool warn">至少勾一項</div>'
+    : p < ROUND ? `<div class="pool warn">只有 ${p} 題，不足 ${ROUND} 題的部分會重複出</div>`
+    : `<div class="pool">從 ${p} 題中抽 ${ROUND} 題</div>`;
+  return `${barHTML(lv, false)}<div class="ch-play"><div class="rg-card"><div class="rg-hd">範圍</div>${rows}${pool}
+    <button class="btn primary" data-act="start"${p ? '' : ' disabled'}>開始挑戰<i class="fa-solid fa-arrow-right"></i></button></div></div>`;
+}
+function kbHTML(lv){
+  const k = (v, label, cls, color) => `<button class="key${cls ? ' ' + cls : ''}" data-k="${v}"${keyStyle(color)}>${label}</button>`;
+  const ek = e => k('E' + e, e, '', KEY_COLOR[e]);
+  const row = (cap, keys) => `<div class="kr">${cap != null ? `<span class="cap">${cap}</span>` : ''}${keys}</div>`;
+  const BS = k('BS', '<i class="fa-solid fa-delete-left"></i>', 'fn');
+  const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(d => k('D' + d, d, 'mod')).join('');
+  // 數字與括號在元素鍵上方（D39，同第 2 關數字在上的排法）
+  if (lv === 3){
+    return row(null, digits + '<span class="gap"></span>' + k('E(', '(', 'mod') + k('E)', ')', 'mod') + BS) +
+      row(null, KB_L3[0].map(ek).join('') + '<span class="gap"></span>' + KB_L3[1].map(ek).join('')) +
+      row(null, KB_L3[2].map(ek).join(''));
+  }
+  const cap = lv === 2 ? '' : null;
+  const lk = s => [...s].map(c => k('L' + c, c.toUpperCase(), 'lt')).join('');
+  const letters = row(cap, lk(KB_ROWS[0])) + row(cap, '<span class="gap"></span>' + lk(KB_ROWS[1]) + '<span class="gap"></span>') +
+    row(cap, k('CASE', '大寫', 'fn') + lk(KB_ROWS[2]) + BS);
+  if (lv === 1) return letters;
+  return row('電荷', KB_CHARGES.map(q => k('Q' + q, chargeText2(q), '', chargeColor(q))).join('')) + row('下標', digits) + letters;
+}
+function playHTML(){
+  const run = state.chal.run, q = run.qs[run.i];
+  return `${barHTML(run.lv, true)}<div class="ch-play"><div class="play-col"><div class="qa"><div class="big">${q[0]}</div>
+    <div class="inrow"><div class="fx" id="chFx"></div><span class="mark" id="chMark"></span></div>
+    <div class="ctl"><span class="msg" id="chMsg"></span><button class="btn primary" data-act="check">檢查</button></div></div>
+    <div class="kb" id="chKb">${kbHTML(run.lv)}</div></div></div>`;
+}
+function doneHTML(){
+  const run = state.chal.run, total = run.pts.reduce((s, p) => s + p, 0);
+  // 同一題重複出現（範圍不足 10 題）只列一次
+  const wrong = [...new Map(run.qs.filter((_, i) => run.pts[i] < 1).map(q => [q[0], q])).values()];
+  return `${barHTML(run.lv, false)}<div class="ch-play"><div class="done"><h2>關卡完成</h2>${starsHTML(total)}
+    <div class="sc"><span>${total} / ${ROUND}</span><span><i class="fa-solid fa-stopwatch"></i>${mmss(elapsed(run))}</span></div>
+    ${wrong.length ? `<div class="wrong"><div class="hd">答錯過的題</div>${wrong.map(q => `<span class="it">${q[0]} <b>${chalFormula(q[1])}</b></span>`).join('')}</div>` : ''}
+    ${upHTML(run.up)}
+    <div class="btns"><div class="row2"><button class="btn" data-act="again">再挑戰一次</button><button class="btn" data-act="back">回到關卡</button></div></div>
+  </div></div>`;
+}
+const esc = s => s.replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[ch]);
+const upReady = u => u.status !== 'sending' && u.cls.trim() && u.no.trim() && u.name.trim();
+/* 上傳給老師（D23、C22）：按鈕 → 展開三格 → 送出；成功只留一行結果、同一回合不能再傳（D41） */
+function upHTML(u){
+  if (!UPLOAD_URL) return '';
+  if (u.status === 'ok') return `<div class="up-res ok"><i class="fa-solid fa-circle-check"></i>已上傳給老師：${esc(u.cls)} 班 ${esc(u.no)} 號 ${esc(u.name)}</div>`;
+  if (!u.open) return `<button class="btn primary up-open" data-act="upopen"><i class="fa-solid fa-paper-plane"></i>上傳給老師</button>`;
+  const f = (key, label, ph, num) => `<label>${label}<input data-up="${key}" value="${esc(u[key])}" placeholder="${ph}" autocomplete="off"${num ? ' inputmode="numeric"' : ''}${u.status === 'sending' ? ' disabled' : ''}></label>`;
+  // placeholder 一律「例：…」（DEV_SPEC §9 第 8 條，2026-10-08 第三輪 D13）
+  return `<div class="up"><div class="fs">${f('cls', '班級', '例：801', true)}${f('no', '座號', '例：12', true)}${f('name', '姓名', '例：王小明')}</div>
+    <div class="row2"><button class="btn" data-act="upcancel"${u.status === 'sending' ? ' disabled' : ''}>取消</button>
+      <button class="btn primary" data-act="upsend"${upReady(u) ? '' : ' disabled'}>${u.status === 'sending' ? '<i class="fa-solid fa-spinner fa-spin"></i>上傳中…' : '送出'}</button></div>
+    ${u.status === 'bad' ? `<div class="up-res bad"><i class="fa-solid fa-circle-exclamation"></i>${esc(u.msg)}</div>` : '<div class="note">會一起送出：關卡、範圍、星數、用時、答錯過的題</div>'}</div>`;
+}
+/* 送給 GAS 的一列（欄位順序照 D30；時間由 GAS 端蓋）。text/plain 送出不會觸發 CORS 預檢，GAS 才收得到 */
+function upPayload(run){
+  const total = run.pts.reduce((s, p) => s + p, 0), L = LEVELS[run.lv];
+  const wrong = [...new Map(run.qs.filter((_, i) => run.pts[i] < 1).map(q => [q[0], q])).values()];
+  const rg = run.lv === 2 && run.sel.includes('adv') ? ['adv'] : run.sel;
+  return { rid:run.rid, level:`${run.lv} ${L.name}`, cls:run.up.cls.trim(), no:run.up.no.trim(), name:run.up.name.trim(),
+    range:L.ranges.filter(r => rg.includes(r[0])).map(r => r[1]).join('、'),
+    stars:total, seconds:elapsed(run), wrong:wrong.map(q => `${q[0]}＝${q[1]}`).join('、') };
+}
+async function sendUp(){
+  const run = state.chal.run, u = run?.up;
+  if (!u || !upReady(u)) return;
+  u.status = 'sending'; u.msg = '';
+  renderChal();
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), UPLOAD_TIMEOUT_MS);
+  try {
+    const res = await fetch(UPLOAD_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' },
+      body:JSON.stringify(upPayload(run)), signal:ctrl.signal });
+    if (!res.ok) throw new Error('伺服器回應 ' + res.status);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || '伺服器沒有寫入');
+    u.status = 'ok';
+  } catch (err){
+    u.status = 'bad';
+    u.msg = err.name === 'AbortError' ? '連線逾時，請確認網路後再按一次「送出」' : `上傳失敗（${err.message}），請再按一次「送出」`;
+  } finally {
+    clearTimeout(timer);
+  }
+  // 送出途中離開完成卡（再挑戰、回到關卡、換頁）就不重畫，結果仍記在這一回合
+  if (state.chal.run === run && state.chal.scene === 'done' && state.page === 'chal') renderChal();
+}
+function renderChal(){
+  const c = state.chal;
+  chEl.innerHTML = c.scene === 'select' ? selectHTML() : c.scene === 'range' ? rangeHTML(c.lv) : c.scene === 'play' ? playHTML() : doneHTML();
+  if (c.scene === 'play') renderAnswer();
+}
+// 作答中只更新作答框、按鍵字面與檢查鈕，不整個重畫（重畫會讓抖動、✕ 記號的動畫斷掉）
+function renderAnswer(){
+  const cur = state.chal.run.cur, s = answerOf(cur);
+  document.getElementById('chFx').innerHTML = (s ? chalFormula(s) : '<span class="ph">用下方按鍵作答</span>') + '<span class="caret"></span>';
+  for (const b of chEl.querySelectorAll('.key.lt')){ const c = b.dataset.k[1]; b.textContent = cur.lower ? c : c.toUpperCase(); }
+  const cs = chEl.querySelector('.key[data-k="CASE"]');
+  if (cs) cs.textContent = cur.lower ? '小寫' : '大寫';
+  chEl.querySelector('[data-act=check]').disabled = !s;
+}
+/* 畫布內容整層乘 UL（同 mole-sim fitAll）：裡面是 1366 基準的固定 px，大屏才會跟著放大 */
+function fitChal(){
+  if (chEl.hidden) return;
+  chEl.style.width = stageWrapEl.clientWidth / UL + 'px';
+  chEl.style.height = stageWrapEl.clientHeight / UL + 'px';
+  chEl.style.transform = `scale(${UL})`;
+}
+
+/* ── 互動 ── */
+let chTimer = null;
+function tickChal(){
+  const el = document.getElementById('chTm'), run = state.chal.run;
+  if (el && run) el.textContent = mmss(elapsed(run));
+}
+function stopTimer(){ clearInterval(chTimer); chTimer = null; }
+function goScene(scene){
+  state.chal.scene = scene;
+  if (scene !== 'play') stopTimer();
+  renderChal();
+}
+function startRun(){
+  const c = state.chal;
+  // rid：上傳去重用（D42）。前端逾時放棄後 GAS 仍會寫完，重送時 GAS 認得同一個 rid 就不再寫一列
+  c.run = { lv:c.lv, rid:Date.now().toString(36) + Math.random().toString(36).slice(2, 8), sel:c.sel[c.lv].slice(), qs:drawRound(poolOf(c.lv, c.sel[c.lv]), ROUND), i:0, pts:[], t0:Date.now(), tEnd:null, cur:newCur(),
+    up:{ open:false, cls:'', no:'', name:'', status:'', msg:'' } };
+  stopTimer();
+  chTimer = setInterval(tickChal, 1000);
+  goScene('play');
+}
+function setMark(kind){
+  const m = document.getElementById('chMark');
+  m.className = 'mark' + (kind ? ' on ' + kind : '');
+  m.innerHTML = kind ? `<i class="fa-solid fa-${kind === 'ok' ? 'check' : 'xmark'}"></i>` : '';
+}
+function press(v){
+  const cur = state.chal.run?.cur;
+  if (!cur || cur.done) return;
+  const t = v[0], x = v.slice(1);
+  if (v === 'CASE') cur.lower = !cur.lower;
+  else if (v === 'BS'){ if (cur.q) cur.q = ''; else cur.body.pop(); }
+  else if (t === 'L') cur.body.push(cur.lower ? x : x.toUpperCase());
+  else if (t === 'E' || t === 'D') cur.body.push(x);
+  else if (t === 'Q') cur.q = x;
+  // 答錯後一改答案就清掉紅框與「再試一次」，學生才知道現在是新的作答
+  const fx = document.getElementById('chFx');
+  if (fx.classList.contains('bad')){ fx.className = 'fx'; setMark(''); document.getElementById('chMsg').textContent = ''; }
+  renderAnswer();
+}
+/* 答對停 0.8 秒、自動顯示答案停 2 秒後自動跳下一題（D37）。計時器回呼要確認還是同一回合的同一題：
+   中途按「← 關卡」或換到別的回合，就不能再跳 */
+const AUTO_NEXT_MS = { ok:800, shown:2000 };
+const REVEAL_DELAY_MS = 600;   // 第二次答錯：先讓紅框抖完，再填入正確答案
+function later(ms, fn){
+  const run = state.chal.run, i = run.i;
+  setTimeout(() => { if (state.chal.run === run && run.i === i && state.chal.scene === 'play') fn(); }, ms);
+}
+function finishQ(kind){
+  const run = state.chal.run, cur = run.cur;
+  cur.done = true;
+  run.pts[run.i] = ptsOf(cur);
+  document.getElementById('chFx').className = 'fx ' + kind;
+  setMark(kind === 'ok' ? 'ok' : '');
+  const msg = document.getElementById('chMsg');
+  msg.textContent = kind === 'shown' ? '正確答案' : '';
+  msg.classList.toggle('info', kind === 'shown');
+  chEl.querySelector('[data-act=check]').hidden = true;
+  document.getElementById('chKb').classList.add('off');
+  later(AUTO_NEXT_MS[kind], nextQ);
+}
+function checkQ(){
+  const run = state.chal.run, cur = run.cur;
+  if (cur.done || !answerOf(cur)) return;
+  if (answerOf(cur) === run.qs[run.i][1]){ finishQ('ok'); return; }
+  cur.tries++;
+  const fx = document.getElementById('chFx');
+  fx.className = 'fx bad'; void fx.offsetWidth; fx.classList.add('shake');
+  setMark('bad');
+  if (cur.tries < 2){ document.getElementById('chMsg').textContent = '再試一次'; return; }
+  // 第二次答錯：鎖住作答，抖完自動填入正確答案（D37）
+  cur.done = true;
+  document.getElementById('chMsg').textContent = '';
+  document.getElementById('chKb').classList.add('off');
+  chEl.querySelector('[data-act=check]').disabled = true;
+  later(REVEAL_DELAY_MS, showAnswer);
+}
+function showAnswer(){
+  const run = state.chal.run, cur = run.cur, [body, q] = run.qs[run.i][1].split('^');
+  cur.shown = true;
+  cur.body = [body]; cur.q = q || '';
+  renderAnswer();
+  setMark('');
+  finishQ('shown');
+}
+function nextQ(){
+  const c = state.chal, run = c.run;
+  if (!run || !run.cur.done) return;
+  if (run.i + 1 >= ROUND){
+    run.tEnd = Date.now();
+    const total = run.pts.reduce((s, p) => s + p, 0);
+    c.best[run.lv] = Math.max(c.best[run.lv] ?? 0, total);   // 重玩成績較好才換（同 mole-sim）
+    goScene('done');
+    return;
+  }
+  run.i++;
+  run.cur = newCur();
+  renderChal();
+}
+chEl.addEventListener('click', e => {
+  const key = e.target.closest('.key[data-k]');
+  if (key){ press(key.dataset.k); return; }
+  const a = e.target.closest('[data-act]');
+  if (!a || a.disabled) return;
+  const c = state.chal;
+  switch (a.dataset.act){
+    case 'pick': c.lv = +a.dataset.lv; goScene('range'); break;
+    // 回到關卡＝放棄這一回合、不計成績（同 mole-sim C94）
+    case 'back': c.run = null; goScene('select'); break;
+    case 'again': goScene('range'); break;
+    case 'start': startRun(); break;
+    case 'check': checkQ(); break;
+    case 'upopen': c.run.up.open = true; renderChal(); chEl.querySelector('[data-up="cls"]').focus(); break;
+    case 'upcancel': c.run.up.open = false; renderChal(); break;
+    case 'upsend': sendUp(); break;
+  }
+});
+// 上傳表單：打字只更新 state 與「送出」鈕，不重畫（重畫會讓輸入框失去焦點）
+chEl.addEventListener('input', e => {
+  const key = e.target.dataset.up, u = state.chal.run?.up;
+  if (!key || !u) return;
+  u[key] = e.target.value;
+  chEl.querySelector('[data-act=upsend]').disabled = !upReady(u);
+});
+// 注音選字的 Enter 不算送出；Safari 選字那下 isComposing 可能已變 false，要再看 keyCode 229
+chEl.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.up && !e.isComposing && e.keyCode !== 229) sendUp(); });
+chEl.addEventListener('change', e => {
+  const id = e.target.dataset.rg;
+  if (!id) return;
+  const c = state.chal, sel = c.sel[c.lv];
+  c.sel[c.lv] = e.target.checked ? [...sel, id] : sel.filter(x => x !== id);
+  renderChal();
+});
+/* 畫面上的大寫／小寫鍵跟實體鍵盤的 Caps Lock 同步（D38）。keyup 也要接：按 Caps Lock 本身時，
+   有些系統 keydown 回報的是切換前的狀態 */
+function syncCaps(e){
+  if (!e.getModifierState || state.page !== 'chal') return;
+  kbCaps = e.getModifierState('CapsLock');
+  const cur = state.chal.run?.cur;
+  if (state.chal.scene === 'play' && cur && cur.lower !== !kbCaps){ cur.lower = !kbCaps; renderAnswer(); }
+}
+document.addEventListener('keyup', syncCaps);
+/* 筆電實體鍵盤（C20）：第 1、2 關字母照實際按的大小寫、數字＝下標；第 3 關只接數字、括號；Enter＝檢查 */
+document.addEventListener('keydown', e => {
+  syncCaps(e);
+  const c = state.chal;
+  if (state.page !== 'chal' || c.scene !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.querySelector('.modal.open')) return;
+  const cur = c.run.cur;
+  if (e.key === 'Enter'){ e.preventDefault(); checkQ(); return; }   // 答完會自動跳題（D37），Enter 只管檢查
+  if (cur.done) return;
+  if (e.key === 'Backspace'){ e.preventDefault(); press('BS'); return; }
+  if (/^\d$/.test(e.key)){ press('D' + e.key); return; }
+  if (c.run.lv < 3 && /^[a-zA-Z]$/.test(e.key)){
+    // 照實際按的大小寫，不管畫面上的大寫／小寫鍵
+    const lower = cur.lower;
+    cur.lower = e.key === e.key.toLowerCase();
+    press('L' + e.key.toLowerCase());
+    cur.lower = lower;
+    renderAnswer();
+    return;
+  }
+  if (c.run.lv === 3 && (e.key === '(' || e.key === ')')) press('E' + e.key);
+});
+
+/* 換頁：拖曳中換頁＝中斷拖曳；挑戰頁的作答狀態留著，換回來題目與已輸入的字都還在（同 mole-sim C94） */
+function syncPage(){
+  const chal = state.page === 'chal';
+  document.body.classList.toggle('chal', chal);
+  document.body.classList.remove('show-settings');
+  document.getElementById('tabSettings').setAttribute('aria-pressed', 'false');
+  for (const t of document.querySelectorAll('.navtab')) t.setAttribute('aria-selected', String(t.dataset.page === state.page));
+  chEl.hidden = !chal;
+  if (chal){ fitChal(); renderChal(); }
+}
+document.getElementById('nav').addEventListener('click', e => {
+  const tab = e.target.closest('.navtab');
+  if (!tab || tab.dataset.page === state.page) return;
+  cancelDrag();
+  state.page = tab.dataset.page;
+  syncPage();
+});
+new ResizeObserver(fitChal).observe(stageWrapEl);
 
 /* ═══ 7. 初始化 ═══ */
 /* 導覽列右側的署名：第一行版本號、第二行 by 作者；作者留空時只掛版本號 */
@@ -1042,7 +1749,7 @@ function applyScale(){
 }
 // screen API 在頁面剛載入時可能回報 0 → load 後補算一次；視窗被拖到另一台螢幕時也要重算。
 // UL 變了，桌面上每一組的畫面座標（g.x × UL）都要重排
-function onResize(){ if (applyScale()) renderDesk(); }
+function onResize(){ if (applyScale()) renderDesk(); fitChal(); }
 window.addEventListener('load', onResize);
 window.addEventListener('resize', onResize);
 
