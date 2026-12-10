@@ -315,6 +315,13 @@ body.chal .stage{grid-column:1;grid-row:1;background:var(--c-surface);border-col
 .key.mod{background:var(--c-bg)}
 .key.fn{flex:1.5 1 0;color:var(--c-text-2);font-size:17px}
 .kb.off{opacity:.45;pointer-events:none}
+/* 畫布太矮（iPad 橫向扣掉 Safari 工具列約 700 高，第 2 關五排鍵盤會被切掉）：先壓題目區，按鍵高度不動，
+   還放不下才由 fitChal() 整頁等比縮小 */
+.ch.tight .ch-play{padding-top:8px;padding-bottom:8px}
+.ch.tight .play-col,.ch.tight .qa{gap:8px}
+.ch.tight .qa .big{font-size:40px}
+.ch.tight .fx{height:60px;font-size:36px}
+.ch.tight .fx .caret{height:36px}
 
 /* 完成卡 */
 .done{display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 36px;border:1.5px solid var(--c-bd-ctl);border-radius:14px;background:#fff;width:min(460px,100%)}
@@ -1482,6 +1489,7 @@ function renderChal(){
   const c = state.chal;
   chEl.innerHTML = c.scene === 'select' ? selectHTML() : c.scene === 'range' ? rangeHTML(c.lv) : c.scene === 'play' ? playHTML() : doneHTML();
   if (c.scene === 'play') renderAnswer();
+  fitChal();
 }
 // 作答中只更新作答框、按鍵字面與檢查鈕，不整個重畫（重畫會讓抖動、✕ 記號的動畫斷掉）
 function renderAnswer(){
@@ -1495,9 +1503,17 @@ function renderAnswer(){
 /* 畫布內容整層乘 UL（同 mole-sim fitAll）：裡面是 1366 基準的固定 px，大屏才會跟著放大 */
 function fitChal(){
   if (chEl.hidden) return;
-  chEl.style.width = stageWrapEl.clientWidth / UL + 'px';
-  chEl.style.height = stageWrapEl.clientHeight / UL + 'px';
-  chEl.style.transform = `scale(${UL})`;
+  const W = stageWrapEl.clientWidth, H = stageWrapEl.clientHeight;
+  const set = s => { chEl.style.width = W / s + 'px'; chEl.style.height = H / s + 'px'; chEl.style.transform = `scale(${s})`; };
+  chEl.classList.remove('tight');
+  set(UL);
+  // 作答時鍵盤要整個看得到（學生不能邊打邊捲）；選關、範圍頁、完成卡照舊可捲動
+  const play = state.chal.scene === 'play' && chEl.querySelector('.ch-play');
+  if (!play || play.scrollHeight <= play.clientHeight) return;
+  chEl.classList.add('tight');
+  if (play.scrollHeight <= play.clientHeight) return;
+  const need = chEl.offsetHeight - play.clientHeight + play.scrollHeight + 1;
+  set(Math.min(UL, H / need));
 }
 
 /* ── 互動 ── */
