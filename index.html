@@ -314,6 +314,7 @@ body.chal .stage{grid-column:1;grid-row:1;background:var(--c-surface);border-col
   font-size:21px;font-weight:700;color:var(--c-text);display:flex;align-items:center;justify-content:center;white-space:nowrap}
 .key.mod{background:var(--c-bg)}
 .key.fn{flex:1.5 1 0;color:var(--c-text-2);font-size:17px}
+.key.bs-narrow{display:none}   /* 第 3 關的 ⌫ 寬版在數字排、手機在第二排，兩顆擇一顯示（D45） */
 .kb.off{opacity:.45;pointer-events:none}
 /* 畫布太矮（iPad 橫向扣掉 Safari 工具列約 700 高，第 2 關五排鍵盤會被切掉）：先壓題目區，按鍵高度不動，
    還放不下才由 fitChal() 整頁等比縮小 */
@@ -369,7 +370,12 @@ body.chal .stage{grid-column:1;grid-row:1;background:var(--c-surface);border-col
   .ch-title{font-size:15px}
   .ch-prog .dots{display:none}
   .qa .big{font-size:40px}
-  .key{font-size:18px}
+  /* 手機鍵盤（D45）：第 3 關維持三排、13 顆金屬同一排，寬度只能從留白、鍵距與鍵群空隙擠出來 */
+  .ch-play:has(.kb){padding-left:4px;padding-right:4px}
+  .kr{gap:3px}
+  .kr .gap.l3,.key.bs-wide{display:none}
+  .key{font-size:16px;border-radius:6px}
+  .key.bs-narrow{display:flex;flex:1 1 0}
   .kr .cap{display:none}
   .up .fs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .up .fs label:last-child{grid-column:1 / 3}
@@ -397,7 +403,10 @@ body.chal .stage{grid-column:1;grid-row:1;background:var(--c-surface);border-col
   body.show-settings #panelSettings{display:flex;grid-column:1;grid-row:1;align-self:end;max-height:100%;z-index:5;
     background:var(--c-bg);border-radius:12px 12px 0 0;padding:12px;box-shadow:0 8px 28px rgba(28,36,51,.25)}
 }
-@media (max-width:640px){.navmeta{display:none}}
+@media (max-width:640px){
+  .navmeta{display:none}
+  body.chal main{padding-left:6px;padding-right:6px}   /* 手機鍵盤要寬度（D45） */
+}
 </style>
 </head>
 <body>
@@ -1407,18 +1416,19 @@ function kbHTML(lv){
   const k = (v, label, cls, color) => `<button class="key${cls ? ' ' + cls : ''}" data-k="${v}"${keyStyle(color)}>${label}</button>`;
   const ek = e => k('E' + e, e, '', KEY_COLOR[e]);
   const row = (cap, keys) => `<div class="kr">${cap != null ? `<span class="cap">${cap}</span>` : ''}${keys}</div>`;
-  const BS = k('BS', '<i class="fa-solid fa-delete-left"></i>', 'fn');
+  const bs = cls => k('BS', '<i class="fa-solid fa-delete-left"></i>', 'fn' + cls);
   const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(d => k('D' + d, d, 'mod')).join('');
   // 數字與括號在元素鍵上方（D39，同第 2 關數字在上的排法）
   if (lv === 3){
-    return row(null, digits + '<span class="gap"></span>' + k('E(', '(', 'mod') + k('E)', ')', 'mod') + BS) +
-      row(null, KB_L3[0].map(ek).join('') + '<span class="gap"></span>' + KB_L3[1].map(ek).join('')) +
+    const gap = '<span class="gap l3"></span>';
+    return row(null, digits + gap + k('E(', '(', 'mod') + k('E)', ')', 'mod') + bs(' bs-wide')) +
+      row(null, KB_L3[0].map(ek).join('') + gap + KB_L3[1].map(ek).join('') + bs(' bs-narrow')) +
       row(null, KB_L3[2].map(ek).join(''));
   }
   const cap = lv === 2 ? '' : null;
   const lk = s => [...s].map(c => k('L' + c, c.toUpperCase(), 'lt')).join('');
   const letters = row(cap, lk(KB_ROWS[0])) + row(cap, '<span class="gap"></span>' + lk(KB_ROWS[1]) + '<span class="gap"></span>') +
-    row(cap, k('CASE', '大寫', 'fn') + lk(KB_ROWS[2]) + BS);
+    row(cap, k('CASE', '大寫', 'fn') + lk(KB_ROWS[2]) + bs(''));
   if (lv === 1) return letters;
   return row('電荷', KB_CHARGES.map(q => k('Q' + q, chargeText2(q), '', chargeColor(q))).join('')) + row('下標', digits) + letters;
 }
