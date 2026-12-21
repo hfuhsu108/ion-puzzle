@@ -336,6 +336,8 @@ body.chal .stage{grid-column:1;grid-row:1;background:var(--c-surface);border-col
 .done .sc{display:flex;gap:24px;font-size:16px;font-weight:700;color:var(--c-text-2);font-variant-numeric:tabular-nums}
 .done .sc span{display:flex;align-items:center;gap:6px}
 .done .sc i{color:var(--c-text-3);font-size:14px}
+.done .rgline{align-self:stretch;font-size:14px;color:var(--c-text-2);text-align:center}
+.done .rgline b{font-size:12px;color:var(--c-text-3);margin-right:6px}
 .done .wrong{align-self:stretch;font-size:14px;color:var(--c-text-2);background:var(--c-bg);border-radius:10px;padding:10px 12px}
 .done .wrong .hd{font-size:12px;font-weight:700;color:var(--c-text-3);margin-bottom:4px}
 .done .wrong .it{display:inline-flex;gap:6px;margin:2px 12px 2px 0;white-space:nowrap}
@@ -1439,12 +1441,18 @@ function playHTML(){
     <div class="ctl"><span class="msg" id="chMsg"></span><button class="btn primary" data-act="check">檢查</button></div></div>
     <div class="kb" id="chKb">${kbHTML(run.lv)}</div></div></div>`;
 }
+/* 本回合範圍的文字，完成卡與上傳共用一份（D46）；第 2 關勾了進階就只寫進階（它是全集，C14） */
+function rangeText(run){
+  const rg = run.lv === 2 && run.sel.includes('adv') ? ['adv'] : run.sel;
+  return LEVELS[run.lv].ranges.filter(r => rg.includes(r[0])).map(r => r[1]).join('、');
+}
 function doneHTML(){
   const run = state.chal.run, total = run.pts.reduce((s, p) => s + p, 0);
   // 同一題重複出現（範圍不足 10 題）只列一次
   const wrong = [...new Map(run.qs.filter((_, i) => run.pts[i] < 1).map(q => [q[0], q])).values()];
   return `${barHTML(run.lv, false)}<div class="ch-play"><div class="done"><h2>關卡完成</h2>${starsHTML(total)}
     <div class="sc"><span>${total} / ${ROUND}</span><span><i class="fa-solid fa-stopwatch"></i>${mmss(elapsed(run))}</span></div>
+    <div class="rgline"><b>範圍</b>${rangeText(run)}</div>
     ${wrong.length ? `<div class="wrong"><div class="hd">答錯過的題</div>${wrong.map(q => `<span class="it">${q[0]} <b>${chalFormula(q[1])}</b></span>`).join('')}</div>` : ''}
     ${upHTML(run.up)}
     <div class="btns"><div class="row2"><button class="btn" data-act="again">再挑戰一次</button><button class="btn" data-act="back">回到關卡</button></div></div>
@@ -1468,9 +1476,8 @@ function upHTML(u){
 function upPayload(run){
   const total = run.pts.reduce((s, p) => s + p, 0), L = LEVELS[run.lv];
   const wrong = [...new Map(run.qs.filter((_, i) => run.pts[i] < 1).map(q => [q[0], q])).values()];
-  const rg = run.lv === 2 && run.sel.includes('adv') ? ['adv'] : run.sel;
   return { rid:run.rid, level:`${run.lv} ${L.name}`, cls:run.up.cls.trim(), no:run.up.no.trim(), name:run.up.name.trim(),
-    range:L.ranges.filter(r => rg.includes(r[0])).map(r => r[1]).join('、'),
+    range:rangeText(run),
     stars:total, seconds:elapsed(run), wrong:wrong.map(q => `${q[0]}＝${q[1]}`).join('、') };
 }
 async function sendUp(){
