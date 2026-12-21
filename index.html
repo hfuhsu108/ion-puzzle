@@ -364,7 +364,13 @@ body.chal .stage{grid-column:1;grid-row:1;background:var(--c-surface);border-col
   .lv-grid{flex-direction:column;gap:12px;max-width:520px}
   .lv{max-width:none;min-width:0;flex:none;flex-direction:row;text-align:left;padding:12px;gap:12px}
   .lv .art{width:120px;height:96px;margin:0;flex:none}   /* 120 同 mole 第 5 頁（B36） */
-  .lv .tile{transform:scale(.8)}
+  .lv .tile{transform:scale(.8);flex:none}
+  .lv .tile b{font-size:32px}   /* 40 時 Ca(OH)₂ 撐破 120 寬的圖區（D47） */
+  /* 完成卡、第 3 關元素鍵隨畫布寬縮字（D47）：10 顆星 34px 約 436 寬，手機一律超出卡片；Mg、Mn 在 360 寬比鍵還寬 */
+  .done{padding:20px 16px}
+  .done .stars{font-size:min(34px,6cqi);gap:3px}
+  .kb.l3 .key{font-size:min(16px,3.6cqi)}
+  .fx{min-width:min(240px,100cqi - 120px)}   /* 右側 ✓✗ 圓標（12＋44）要留在畫面內，320 寬時原本超出 */
   .lv .txt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
   .lv .nm{font-size:20px}
   .lv .best{justify-content:flex-start}
@@ -1439,7 +1445,7 @@ function playHTML(){
   return `${barHTML(run.lv, true)}<div class="ch-play"><div class="play-col"><div class="qa"><div class="big">${q[0]}</div>
     <div class="inrow"><div class="fx" id="chFx"></div><span class="mark" id="chMark"></span></div>
     <div class="ctl"><span class="msg" id="chMsg"></span><button class="btn primary" data-act="check">檢查</button></div></div>
-    <div class="kb" id="chKb">${kbHTML(run.lv)}</div></div></div>`;
+    <div class="kb${run.lv === 3 ? ' l3' : ''}" id="chKb">${kbHTML(run.lv)}</div></div></div>`;
 }
 /* 本回合範圍的文字，完成卡與上傳共用一份（D46）；第 2 關勾了進階就只寫進階（它是全集，C14） */
 function rangeText(run){
